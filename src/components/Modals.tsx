@@ -3,7 +3,7 @@ import {
   X, Share2, Copy, Check, QrCode, Globe, ArrowLeft, Star,
   Download, ChevronLeft, ChevronRight, FileText, Loader2, Lock, Eye, EyeOff
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import QRCode from 'qrcode';
 import {
   signInWithEmailAndPassword,
@@ -346,6 +346,7 @@ export function AuthModal({
   addToast: (type: 'success' | 'error', msg: string) => void;
   onAuthSuccess: (user: User) => void;
 }) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
@@ -394,6 +395,8 @@ export function AuthModal({
     }
   };
 
+  const isSignup = mode === 'signup';
+
   return (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center px-4 py-6 bg-black/60 backdrop-blur-md overflow-y-auto"
@@ -402,148 +405,245 @@ export function AuthModal({
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="glass-panel w-full max-w-3xl p-6 sm:p-8 rounded-3xl relative my-auto"
+        className="glass-panel w-full max-w-3xl rounded-3xl relative overflow-hidden my-auto"
       >
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-secondary)]"
+          className="absolute top-4 right-4 z-30 p-2 rounded-xl bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 text-[var(--text-primary)]"
           aria-label="Close"
         >
-          <X size={18} />
+          <X size={16} />
         </button>
 
-        <div className="flex items-center gap-3 mb-6 pr-8">
-          <div className="p-2.5 rounded-2xl bg-violet-500/15 text-violet-500">
-            <Lock size={20} />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-[var(--text-primary)]">Private Safe Space Access</h3>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Log in to an existing account or create a new one side-by-side.
-            </p>
+        {/* Mobile Mode Switcher */}
+        <div className="md:hidden px-6 pt-6 pb-2">
+          <div className="flex bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setMode('login')}
+              className={`flex-1 py-2 rounded-lg transition-colors ${
+                !isSignup ? 'btn-primary shadow-sm' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              Log In
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('signup')}
+              className={`flex-1 py-2 rounded-lg transition-colors ${
+                isSignup ? 'bg-violet-600 text-white shadow-sm' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              Create Account
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Left: Log In (Existing Account) */}
-          <form onSubmit={handleLogin} className="glass-card p-5 rounded-2xl flex flex-col gap-4">
-            <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
-                Existing User
-              </span>
-              <h4 className="text-base font-bold text-[var(--text-primary)]">Log In</h4>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Already have a ZupShare account? Sign in here.
-              </p>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="student@college.edu"
-                className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showLoginPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+        {/* Desktop Split Sliding Container */}
+        <div className="relative grid grid-cols-1 md:grid-cols-2 min-h-[420px]">
+          {/* Left Side: Log In Form */}
+          <div className={`p-7 sm:p-8 flex flex-col justify-center ${isSignup ? 'hidden md:flex' : 'flex'}`}>
+            <AnimatePresence mode="wait">
+              {!isSignup && (
+                <motion.form
+                  key="login-form"
+                  initial={{ opacity: 0, x: -24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -24 }}
+                  transition={{ duration: 0.25 }}
+                  onSubmit={handleLogin}
+                  className="flex flex-col gap-4"
                 >
-                  {showLoginPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
+                  <div>
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                      Existing User
+                    </span>
+                    <h3 className="text-xl font-bold font-jakarta text-[var(--text-primary)]">Log In</h3>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Access your Private Safe Space.
+                    </p>
+                  </div>
 
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="btn-primary mt-auto w-full py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
-            >
-              {loginLoading && <Loader2 size={15} className="animate-spin" />}
-              Log In
-            </button>
-          </form>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="student@college.edu"
+                      className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
+                    />
+                  </div>
 
-          {/* Right: Create Account (New User) */}
-          <form onSubmit={handleSignup} className="glass-card p-5 rounded-2xl flex flex-col gap-4 border-violet-500/25">
-            <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
-                New Student
-              </span>
-              <h4 className="text-base font-bold text-[var(--text-primary)]">Create Account</h4>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                New to ZupShare? Register your private space here.
-              </p>
-            </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showLoginPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((s) => !s)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        {showLoginPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                  </div>
 
-            <div>
-              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={signupEmail}
-                onChange={(e) => setSignupEmail(e.target.value)}
-                placeholder="yourname@gmail.com"
-                className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
-              />
-            </div>
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    className="btn-primary mt-2 w-full py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    {loginLoading && <Loader2 size={15} className="animate-spin" />}
+                    Log In
+                  </button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </div>
 
-            <div>
-              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-                Choose Password (6+ chars)
-              </label>
-              <div className="relative">
-                <input
-                  type={showSignupPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  value={signupPassword}
-                  onChange={(e) => setSignupPassword(e.target.value)}
-                  placeholder="Create a password"
-                  className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSignupPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          {/* Right Side: Create Account Form */}
+          <div className={`p-7 sm:p-8 flex flex-col justify-center ${!isSignup ? 'hidden md:flex' : 'flex'}`}>
+            <AnimatePresence mode="wait">
+              {isSignup && (
+                <motion.form
+                  key="signup-form"
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 24 }}
+                  transition={{ duration: 0.25 }}
+                  onSubmit={handleSignup}
+                  className="flex flex-col gap-4"
                 >
-                  {showSignupPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
+                  <div>
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                      New Student
+                    </span>
+                    <h3 className="text-xl font-bold font-jakarta text-[var(--text-primary)]">Create Account</h3>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Set up your private student drive.
+                    </p>
+                  </div>
 
-            <button
-              type="submit"
-              disabled={signupLoading}
-              className="mt-auto w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
-            >
-              {signupLoading && <Loader2 size={15} className="animate-spin" />}
-              Create Account
-            </button>
-          </form>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={signupEmail}
+                      onChange={(e) => setSignupEmail(e.target.value)}
+                      placeholder="yourname@gmail.com"
+                      className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                      Choose Password (6+ chars)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showSignupPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={signupPassword}
+                        onChange={(e) => setSignupPassword(e.target.value)}
+                        placeholder="Create a password"
+                        className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSignupPassword((s) => !s)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        {showSignupPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={signupLoading}
+                    className="mt-2 w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+                  >
+                    {signupLoading && <Loader2 size={15} className="animate-spin" />}
+                    Create Account
+                  </button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Sliding Overlay Panel (Desktop) */}
+          <motion.div
+            animate={{ x: isSignup ? '0%' : '100%' }}
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            className="hidden md:flex absolute top-0 left-0 w-1/2 h-full z-20 p-8 flex-col items-center justify-center text-center text-white bg-gradient-to-br from-sky-600 via-indigo-600 to-violet-700 shadow-2xl"
+          >
+            <div className="p-3 rounded-2xl bg-white/15 backdrop-blur-sm mb-4">
+              <Lock size={26} />
+            </div>
+            <AnimatePresence mode="wait">
+              {isSignup ? (
+                <motion.div
+                  key="overlay-login"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="space-y-3"
+                >
+                  <h4 className="text-xl font-extrabold font-jakarta">Already Have an Account?</h4>
+                  <p className="text-xs text-white/80 leading-relaxed max-w-[230px] mx-auto">
+                    Log in with your email and password to open your Private Safe Space.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setMode('login')}
+                    className="mt-2 px-6 py-2.5 rounded-xl border border-white/40 bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
+                  >
+                    ← Go to Log In
+                  </button>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="overlay-signup"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="space-y-3"
+                >
+                  <h4 className="text-xl font-extrabold font-jakarta">New Student?</h4>
+                  <p className="text-xs text-white/80 leading-relaxed max-w-[230px] mx-auto">
+                    Create a free private account to store your personal practicals safely.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setMode('signup')}
+                    className="mt-2 px-6 py-2.5 rounded-xl border border-white/40 bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
+                  >
+                    Create Account →
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
         </div>
       </motion.div>
     </div>
