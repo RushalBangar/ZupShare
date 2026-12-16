@@ -346,120 +346,205 @@ export function AuthModal({
   addToast: (type: 'success' | 'error', msg: string) => void;
   onAuthSuccess: (user: User) => void;
 }) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [signupLoading, setSignupLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
-    setLoading(true);
+    if (!loginEmail || !loginPassword) return;
+    setLoginLoading(true);
     try {
-      const cred =
-        mode === 'signup'
-          ? await createUserWithEmailAndPassword(auth, email, password)
-          : await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
       if (cred.user) {
-        addToast('success', mode === 'signup' ? 'Account created! Signed into Safe Space.' : 'Welcome back!');
+        addToast('success', 'Logged in to Private Safe Space!');
         onAuthSuccess(cred.user);
         onClose();
       }
     } catch (err: any) {
-      addToast('error', err.message || 'Authentication failed');
+      addToast('error', err.message || 'Log in failed');
     } finally {
-      setLoading(false);
+      setLoginLoading(false);
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!signupEmail || !signupPassword) return;
+    setSignupLoading(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, signupEmail, signupPassword);
+      if (cred.user) {
+        addToast('success', 'Account created! Signed into Private Safe Space.');
+        onAuthSuccess(cred.user);
+        onClose();
+      }
+    } catch (err: any) {
+      addToast('error', err.message || 'Account creation failed');
+    } finally {
+      setSignupLoading(false);
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center px-4 bg-black/60 backdrop-blur-md"
+      className="fixed inset-0 z-[120] flex items-center justify-center px-4 py-6 bg-black/60 backdrop-blur-md overflow-y-auto"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 12 }}
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="glass-panel w-full max-w-md p-7 rounded-3xl relative"
+        className="glass-panel w-full max-w-3xl p-6 sm:p-8 rounded-3xl relative my-auto"
       >
-        <button onClick={onClose} className="absolute top-5 right-5 p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-secondary)]">
+        <button
+          onClick={onClose}
+          className="absolute top-5 right-5 p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-secondary)]"
+          aria-label="Close"
+        >
           <X size={18} />
         </button>
 
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 rounded-2xl bg-violet-500/15 text-violet-500">
+        <div className="flex items-center gap-3 mb-6 pr-8">
+          <div className="p-2.5 rounded-2xl bg-violet-500/15 text-violet-500">
             <Lock size={20} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-[var(--text-primary)]">Private Safe Space</h3>
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">Private Safe Space Access</h3>
             <p className="text-xs text-[var(--text-secondary)]">
-              {mode === 'signin' ? 'Sign in to access your private practicals' : 'Create a private student account'}
+              Log in to an existing account or create a new one side-by-side.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-              Email Address
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="student@college.edu"
-              className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
-            />
-          </div>
-
-          <div>
-            <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-4 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* Left: Log In (Existing Account) */}
+          <form onSubmit={handleLogin} className="glass-card p-5 rounded-2xl flex flex-col gap-4">
+            <div>
+              <span className="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                Existing User
+              </span>
+              <h4 className="text-base font-bold text-[var(--text-primary)]">Log In</h4>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Already have a ZupShare account? Sign in here.
+              </p>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
-          >
-            {loading && <Loader2 size={16} className="animate-spin" />}
-            {mode === 'signin' ? 'Sign In' : 'Create Account'}
-          </button>
-        </form>
+            <div>
+              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="student@college.edu"
+                className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
+              />
+            </div>
 
-        <p className="mt-5 text-center text-xs text-[var(--text-secondary)]">
-          {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-          <button
-            type="button"
-            onClick={() => setMode((m) => (m === 'signin' ? 'signup' : 'signin'))}
-            className="text-sky-500 font-semibold hover:underline"
-          >
-            {mode === 'signin' ? 'Sign Up' : 'Sign In'}
-          </button>
-        </p>
+            <div>
+              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showLoginPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-sky-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((s) => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {showLoginPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="btn-primary mt-auto w-full py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
+            >
+              {loginLoading && <Loader2 size={15} className="animate-spin" />}
+              Log In
+            </button>
+          </form>
+
+          {/* Right: Create Account (New User) */}
+          <form onSubmit={handleSignup} className="glass-card p-5 rounded-2xl flex flex-col gap-4 border-violet-500/25">
+            <div>
+              <span className="inline-block px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-500 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                New Student
+              </span>
+              <h4 className="text-base font-bold text-[var(--text-primary)]">Create Account</h4>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                New to ZupShare? Register your private space here.
+              </p>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={signupEmail}
+                onChange={(e) => setSignupEmail(e.target.value)}
+                placeholder="yourname@gmail.com"
+                className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">
+                Choose Password (6+ chars)
+              </label>
+              <div className="relative">
+                <input
+                  type={showSignupPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
+                  placeholder="Create a password"
+                  className="w-full bg-[var(--surface-input)] border border-[var(--border-glass)] rounded-xl px-3.5 py-2.5 pr-10 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSignupPassword((s) => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {showSignupPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={signupLoading}
+              className="mt-auto w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+            >
+              {signupLoading && <Loader2 size={15} className="animate-spin" />}
+              Create Account
+            </button>
+          </form>
+        </div>
       </motion.div>
     </div>
   );
