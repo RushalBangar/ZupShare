@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      // Replace YOUR_ADMIN_UID with your Firebase Auth UID (or set a custom claim admin: true)
+      return request.auth != null && (
+        request.auth.uid == 'YOUR_ADMIN_UID' ||
+        request.auth.token.admin == true
+      );
+    }
+
+    match /files/{docId} {
+      // Public files are readable by anyone; private files ONLY by their owner or admin
+      allow read: if resource.data.space == 'public' ||
+        (request.auth != null && (request.auth.uid == resource.data.ownerUid || isAdmin()));
+
+      // All creates/updates/deletes go through the Node.js backend (firebase-admin)
+      allow write: if false;
+    }
+  }
+}

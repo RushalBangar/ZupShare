@@ -1,22 +1,41 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { supabase } from './supabase';
-import { Upload as TusUpload } from 'tus-js-client';
+import { auth, db } from './firebase';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import {
+  getFileUrl,
+  uploadFileToDrive,
+  createFolderInDb,
+  deleteFileDoc,
+  fetchAdminFiles,
+  fetchAdminStats,
+} from './api';
 import {
   Folder, File as FileIcon, Upload, Plus, ChevronRight, Home,
   Loader2, Download, AlertCircle, X, Image, FileText,
   Film, Music, Archive, Code, CheckCircle2, FolderOpen,
   Cloud, Shield, Zap, Globe, ArrowRight, ArrowLeft,
   Sparkles, Lock, LogOut, Star, Search, Share2, Copy, Check,
-  BarChart2, Key, Eye, EyeOff, ShieldCheck, ChevronLeft
+  BarChart2, Key, Eye, EyeOff, ShieldCheck, ChevronLeft, Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { User } from '@supabase/supabase-js';
 
 type FileItem = {
+  id: string;
   name: string;
   fullPath: string;
+  folderPath?: string;
   isFolder: boolean;
   size?: number;
+  space?: SpaceMode;
+  ownerUid?: string;
+  ownerEmail?: string | null;
 };
 
 type Toast = {
@@ -29,7 +48,7 @@ type View = 'landing' | 'app';
 type Category = 'all' | 'photos' | 'videos' | 'documents' | 'archives' | 'starred';
 type SpaceMode = 'public' | 'private';
 
-const BUCKET_NAME = 'r-drive';
+const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase();
 
 function isPhoto(name: string) {
   const ext = name.split('.').pop()?.toLowerCase() || '';
@@ -154,14 +173,14 @@ function Footer() {
         </div>
         <div className="flex items-center gap-6 text-xs text-foreground/40">
           <a
-            href="https://supabase.com"
+            href="https://firebase.google.com"
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-foreground/70 transition-colors flex items-center gap-1.5"
-            aria-label="Powered by Supabase"
+            aria-label="Powered by Firebase & Google Drive"
           >
             <Cloud size={12} />
-            Powered by Supabase
+            Powered by Firebase &amp; Google Drive
           </a>
         </div>
       </div>
@@ -175,9 +194,8 @@ function ShareModal({ item, onClose, addToast }: { item: FileItem; onClose: () =
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
 
   const publicUrl = useMemo(() => {
-    const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(item.fullPath);
-    return data.publicUrl || '';
-  }, [item]);
+    return getFileUrl(item.id, false);
+  }, [item.id]);
 
   const markdownSnippet = `![${item.name}](${publicUrl})`;
 
@@ -295,10 +313,22 @@ function LightboxModal({
   const mediaItems = useMemo(() => items.filter(i => !i.isFolder && (isPhoto(i.name) || isVideo(i.name))), [items]);
   const currentMediaIndex = useMemo(() => mediaItems.findIndex(i => i.fullPath === currentItem?.fullPath), [mediaItems, currentItem]);
 
-  const publicUrl = useMemo(() => {
-    if (!currentItem) return '';
-    const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(currentItem.fullPath);
-    return data.publicUrl || '';
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!currentItem) {
+      setPreviewUrl('');
+      return;
+    }
+    if (currentItem.space === 'private' && auth.currentUser) {
+      auth.currentUser.getIdToken().then((token) => {
+        if (active) setPreviewUrl(getFileUrl(currentItem.id, false, token));
+      });
+    } else {
+      setPreviewUrl(getFileUrl(currentItem.id, false));
+    }
+    return () => { active = false; };
   }, [currentItem]);
 
   useEffect(() => {
@@ -391,14 +421,14 @@ function LightboxModal({
         {isImg ? (
           <motion.img
             key={currentItem.fullPath}
-            src={publicUrl}
+            src={previewUrl}
             alt={currentItem.name}
             style={{ transform: `scale(${zoom})` }}
             transition={{ type: 'spring', damping: 25 }}
             className="max-h-[82vh] max-w-[88vw] object-contain rounded-lg shadow-2xl transition-transform duration-200"
           />
         ) : isVid ? (
-          <video src={publicUrl} controls autoPlay className="max-h-[82vh] max-w-[88vw] rounded-lg shadow-2xl" />
+          <video src={previewUrl} controls autoPlay className="max-h-[82vh] max-w-[88vw] rounded-lg shadow-2xl" />
         ) : (
           <div className="text-center p-8 rounded-2xl bg-white/5 border border-white/10">
             <FileText size={64} className="text-white/40 mx-auto mb-4" />
@@ -456,19 +486,17 @@ function AuthModal({
 
     try {
       if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        if (data.user) {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        if (cred.user) {
           addToast('success', 'Account created successfully! You are now logged in.');
-          onAuthSuccess(data.user);
+          onAuthSuccess(cred.user);
           onClose();
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        if (data.user) {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        if (cred.user) {
           addToast('success', 'Welcome back! Signed into Private Safe Space.');
-          onAuthSuccess(data.user);
+          onAuthSuccess(cred.user);
           onClose();
         }
       }
@@ -1038,7 +1066,14 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
 
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadFileName, setUploadFileName] = useState('');
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [driveStats, setDriveStats] = useState<{ used: number; limit: number; totalFiles: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isAdmin = useMemo(() => {
+    if (!authUser?.email || !ADMIN_EMAIL) return false;
+    return authUser.email.toLowerCase() === ADMIN_EMAIL;
+  }, [authUser]);
 
   useEffect(() => {
     localStorage.setItem('zupshare_starred_paths', JSON.stringify(starredPaths));
@@ -1053,7 +1088,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
   const effectivePath = useMemo(() => {
     if (spaceMode === 'private') {
       if (!authUser) return '';
-      return currentPath ? `private/${authUser.id}/${currentPath}` : `private/${authUser.id}`;
+      return currentPath ? `private/${authUser.uid}/${currentPath}` : `private/${authUser.uid}`;
     }
     return currentPath;
   }, [spaceMode, authUser, currentPath]);
@@ -1067,32 +1102,64 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
   const fetchFiles = useCallback(async (path: string) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.storage.from(BUCKET_NAME).list(path || undefined, {
-        sortBy: { column: 'name', order: 'asc' }
-      });
-      if (error) throw error;
+      if (isAdmin && isAdminMode) {
+        const allFiles = await fetchAdminFiles();
+        setItems(allFiles);
+        try {
+          const stats = await fetchAdminStats();
+          if (stats?.storageQuota) {
+            setDriveStats({
+              used: Number(stats.storageQuota.usage || 0),
+              limit: Number(stats.storageQuota.limit || 15 * 1024 * 1024 * 1024),
+              totalFiles: stats.totalFiles || 0,
+            });
+          }
+        } catch {
+          // Ignore stats error if Drive quota isn't available yet
+        }
+        return;
+      }
+
+      const constraints = [
+        where('space', '==', spaceMode),
+        where('folderPath', '==', path),
+      ];
+      if (spaceMode === 'private' && authUser) {
+        constraints.push(where('ownerUid', '==', authUser.uid));
+      }
+
+      const q = query(collection(db, 'files'), ...constraints);
+      const snapshot = await getDocs(q);
 
       const folders: FileItem[] = [];
       const files: FileItem[] = [];
 
-      data.forEach(item => {
-        if (item.name === '.keep' || item.name === '.emptyFolderPlaceholder') return;
-        const isFolder = item.id === null;
-        const fullPath = path ? `${path}/${item.name}` : item.name;
-        if (isFolder) {
-          folders.push({ name: item.name, fullPath, isFolder: true });
-        } else {
-          files.push({ name: item.name, fullPath, isFolder: false, size: item.metadata?.size });
-        }
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        const entry: FileItem = {
+          id: docSnap.id,
+          name: data.name,
+          fullPath: data.fullPath,
+          folderPath: data.folderPath,
+          isFolder: Boolean(data.isFolder),
+          size: data.size,
+          space: data.space,
+          ownerUid: data.ownerUid,
+          ownerEmail: data.ownerEmail,
+        };
+        if (entry.isFolder) folders.push(entry);
+        else files.push(entry);
       });
 
+      folders.sort((a, b) => a.name.localeCompare(b.name));
+      files.sort((a, b) => a.name.localeCompare(b.name));
       setItems([...folders, ...files]);
     } catch (err: any) {
       addToast('error', err.message || 'Failed to load files.');
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, spaceMode, authUser, isAdmin, isAdminMode]);
 
   useEffect(() => {
     if (spaceMode === 'private' && !authUser) {
@@ -1151,65 +1218,41 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     });
   }, [items, searchQuery, activeCategory, isStarred]);
 
-  const uploadFile = useCallback((file: File) => {
-    const MAX_SIZE = 50 * 1024 * 1024; // 50MB
+  const uploadFile = useCallback(async (file: File) => {
+    const MAX_SIZE = 5 * 1024 * 1024; // 5MB
     if (file.size > MAX_SIZE) {
-      addToast('error', 'File size exceeds 50MB limit');
+      addToast('error', 'File size exceeds 5MB limit');
       return;
     }
-    const sanitizedName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_');
-    const uniqueName = `${Date.now()}_${sanitizedName}`;
-    const filePath = effectivePath ? `${effectivePath}/${uniqueName}` : uniqueName;
 
     setIsUploadModalOpen(false);
     setUploadFileName(file.name);
     setUploadProgress(0);
 
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-
-    const upload = new TusUpload(file, {
-      endpoint: `${supabaseUrl}/storage/v1/upload/resumable`,
-      retryDelays: [0, 3000, 5000, 10000],
-      headers: {
-        authorization: `Bearer ${supabaseAnonKey}`,
-      },
-      uploadDataDuringCreation: true,
-      removeFingerprintOnSuccess: true,
-      metadata: {
-        bucketName: BUCKET_NAME,
-        objectName: filePath,
-        contentType: file.type || 'application/octet-stream',
-      },
-      chunkSize: 6 * 1024 * 1024,
-      onError: (error) => {
-        addToast('error', error.message || 'Upload failed');
+    try {
+      await uploadFileToDrive(file, effectivePath, spaceMode, (pct) => {
+        setUploadProgress(pct);
+      });
+      setUploadProgress(100);
+      setTimeout(() => {
         setUploadProgress(null);
         setUploadFileName('');
-      },
-      onProgress: (bytesUploaded, bytesTotal) => {
-        setUploadProgress((bytesUploaded / bytesTotal) * 100);
-      },
-      onSuccess: () => {
-        setUploadProgress(100);
-        setTimeout(() => { 
-          setUploadProgress(null); 
-          setUploadFileName(''); 
-          fetchFiles(effectivePath); 
-        }, 800);
-        addToast('success', `"${file.name}" uploaded successfully`);
-      },
-    });
-
-    upload.start();
-  }, [effectivePath, fetchFiles, addToast]);
+        fetchFiles(effectivePath);
+      }, 600);
+      addToast('success', `"${file.name}" uploaded successfully`);
+    } catch (err: any) {
+      addToast('error', err.message || 'Upload failed');
+      setUploadProgress(null);
+      setUploadFileName('');
+    }
+  }, [effectivePath, spaceMode, fetchFiles, addToast]);
 
   const handleDownload = async (item: FileItem) => {
     try {
-      const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(item.fullPath);
-      if (!data.publicUrl) throw new Error('Could not generate download URL');
+      const token = item.space === 'private' && auth.currentUser ? await auth.currentUser.getIdToken() : null;
+      const url = getFileUrl(item.id, true, token);
       const a = document.createElement('a');
-      a.href = data.publicUrl;
+      a.href = url;
       a.download = item.name;
       a.target = '_blank';
       document.body.appendChild(a);
@@ -1220,13 +1263,22 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     }
   };
 
+  const handleDelete = async (item: FileItem) => {
+    if (!window.confirm(`Delete "${item.name}"?`)) return;
+    try {
+      await deleteFileDoc(item.id);
+      addToast('success', `"${item.name}" deleted`);
+      fetchFiles(effectivePath);
+    } catch (err: any) {
+      addToast('error', err.message || 'Failed to delete file');
+    }
+  };
+
   const handleCreateFolder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFolderName.trim()) return;
-    const folderPath = effectivePath ? `${effectivePath}/${newFolderName}` : newFolderName;
     try {
-      const { error } = await supabase.storage.from(BUCKET_NAME).upload(`${folderPath}/.keep`, new Blob([''], { type: 'text/plain' }));
-      if (error) throw error;
+      await createFolderInDb(newFolderName.trim(), effectivePath, spaceMode);
       setIsFolderModalOpen(false);
       setNewFolderName('');
       addToast('success', `Folder "${newFolderName}" created`);
@@ -1367,6 +1419,20 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {isAdmin && (
+                <button
+                  onClick={() => setIsAdminMode((v) => !v)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                    isAdminMode
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-white/5 hover:bg-white/10 border-white/10 text-foreground/70'
+                  }`}
+                  title="Admin Super-Power: View & delete all files"
+                >
+                  <ShieldCheck size={13} /> <span className="hidden sm:inline">{isAdminMode ? 'Admin ON' : 'Admin'}</span>
+                </button>
+              )}
+
               {authUser ? (
                 <button onClick={onLogout} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-foreground/70 hover:text-foreground text-xs font-medium transition-colors">
                   <LogOut size={12} /> <span className="hidden xs:inline">Logout</span>
@@ -1393,9 +1459,15 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
           <div className="flex items-center justify-between text-xs text-foreground/70 mb-2.5">
             <div className="flex items-center gap-2">
               <BarChart2 size={14} className="text-primary" />
-              <span className="font-semibold text-foreground/90">Storage Usage ({spaceMode === 'private' ? 'Safe Space' : 'Current Folder'})</span>
+              <span className="font-semibold text-foreground/90">
+                {isAdminMode ? 'Admin Drive Quota' : `Storage Usage (${spaceMode === 'private' ? 'Safe Space' : 'Current Folder'})`}
+              </span>
             </div>
-            <span className="font-mono text-foreground/50">{formatSize(storageAnalytics.totalBytes)} total · {storageAnalytics.fileCount} files</span>
+            <span className="font-mono text-foreground/50">
+              {isAdminMode && driveStats
+                ? `${formatSize(driveStats.used)} / ${formatSize(driveStats.limit)} · ${driveStats.totalFiles} files`
+                : `${formatSize(storageAnalytics.totalBytes)} total · ${storageAnalytics.fileCount} files`}
+            </span>
           </div>
 
           <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden flex">
@@ -1516,7 +1588,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                         whileHover={{ y: -3, scale: 1.02 }}
                         onClick={() => {
                           if (item.isFolder) {
-                            setCurrentPath(item.fullPath.replace(`private/${authUser?.id}/`, ''));
+                            setCurrentPath(item.fullPath.replace(`private/${authUser?.uid}/`, ''));
                           } else if (isPhoto(item.name) || isVideo(item.name)) {
                             const idx = items.findIndex(f => f.fullPath === item.fullPath);
                             if (idx !== -1) setLightboxIndex(idx);
@@ -1543,6 +1615,15 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                                 <Share2 size={12} />
                               </button>
                             </>
+                          )}
+                          {(isAdmin || (authUser && item.ownerUid === authUser.uid)) && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleDelete(item); }}
+                              className="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 transition-colors"
+                              title="Delete"
+                            >
+                              <Trash2 size={12} />
+                            </button>
                           )}
                         </div>
 
@@ -1650,19 +1731,14 @@ function App() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthUser(session?.user ?? null);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
     });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => unsubscribe();
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     setAuthUser(null);
     addToast('success', 'Logged out of Safe Space');
   };
