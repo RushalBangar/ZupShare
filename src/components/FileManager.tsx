@@ -3,7 +3,7 @@ import {
   Folder, Upload, Plus, ChevronRight, Home, Loader2, Download,
   AlertCircle, X, CheckCircle2, FolderOpen, Globe, ArrowLeft,
   Lock, LogOut, Star, Search, Share2, BarChart2, Key, ShieldCheck,
-  Trash2, LayoutGrid, List, ArrowUpDown, Shield
+  Trash2, LayoutGrid, List, ArrowUpDown, Shield, Menu
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User } from 'firebase/auth';
@@ -75,6 +75,7 @@ export function FileManager({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'size'>('newest');
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [driveStats, setDriveStats] = useState<{ used: number; limit: number; totalFiles: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -281,15 +282,20 @@ export function FileManager({
 
   const handleDownload = async (item: FileItem) => {
     try {
+      addToast('success', `Downloading "${item.name}"...`);
       const token = item.space === 'private' && auth.currentUser ? await auth.currentUser.getIdToken() : null;
       const url = getFileUrl(item.id, true, token);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch file');
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = blobUrl;
       a.download = item.name;
-      a.target = '_blank';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
     } catch (err: any) {
       addToast('error', err.message || 'Failed to download file');
     }
@@ -432,30 +438,45 @@ export function FileManager({
       <div className="flex-1 flex flex-col max-w-6xl mx-auto w-full px-4 sm:px-6 py-5 gap-4">
         {/* Top Header */}
         <div className="glass-panel p-4 sm:px-6 rounded-3xl flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3.5">
-          <div className="flex items-center gap-3">
-            <button onClick={onBack} title="Back to home" className="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-              <ArrowLeft size={17} />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold font-jakarta text-[var(--text-primary)]">ZupShare</h1>
-                {spaceMode === 'private' && (
-                  <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-500 border border-violet-500/25 text-[10px] font-semibold flex items-center gap-1">
-                    <Lock size={10} /> Safe Space
-                  </span>
-                )}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button onClick={onBack} title="Back to home" className="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0">
+                <ArrowLeft size={17} />
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-bold font-jakarta text-[var(--text-primary)]">ZupShare</h1>
+                  {spaceMode === 'private' && (
+                    <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-500 border border-violet-500/25 text-[10px] font-semibold flex items-center gap-1">
+                      <Lock size={10} /> Safe Space
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] truncate">
+                  {isAdminMode
+                    ? 'Admin Super-Power · All Users'
+                    : spaceMode === 'public'
+                    ? 'Public Hub · No login required'
+                    : `Private Drive (${authUser?.email || 'Locked'})`}
+                </p>
               </div>
-              <p className="text-xs text-[var(--text-secondary)] truncate">
-                {isAdminMode
-                  ? 'Admin Super-Power · All Users'
-                  : spaceMode === 'public'
-                  ? 'Public Hub · No login required'
-                  : `Private Drive (${authUser?.email || 'Locked'})`}
-              </p>
+            </div>
+
+            <div className="flex md:hidden items-center gap-2 shrink-0">
+              <button onClick={() => setIsUploadModalOpen(true)} className="btn-primary flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold shadow-sm">
+                <Upload size={14} />
+              </button>
+              <button
+                onClick={() => setIsMobileNavOpen((v) => !v)}
+                className="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label="Toggle workspace menu"
+              >
+                {isMobileNavOpen ? <X size={17} /> : <Menu size={17} />}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap justify-between md:justify-end">
+          <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 flex-wrap justify-between md:justify-end pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]`}>
             {/* Space Switcher */}
             <div className="flex bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl p-1 text-xs">
               <button
@@ -784,19 +805,22 @@ export function FileManager({
                         />
                       )}
 
-                      <div className="absolute top-2.5 right-2.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute top-2.5 right-2.5 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         {!item.isFolder && (
                           <>
-                            <button onClick={(e) => { e.stopPropagation(); toggleStar(item.fullPath); }} className={`p-1.5 rounded-lg glass-panel ${starred ? 'text-amber-500' : 'text-[var(--text-secondary)]'}`}>
+                            <button onClick={(e) => { e.stopPropagation(); handleDownload(item); }} className="p-1.5 rounded-lg glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]" title="Download">
+                              <Download size={12} />
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); toggleStar(item.fullPath); }} className={`p-1.5 rounded-lg glass-panel ${starred ? 'text-amber-500' : 'text-[var(--text-secondary)]'}`} title="Star">
                               <Star size={12} fill={starred ? 'currentColor' : 'none'} />
                             </button>
-                            <button onClick={(e) => { e.stopPropagation(); setSharingItem(item); }} className="p-1.5 rounded-lg glass-panel text-[var(--text-secondary)]">
+                            <button onClick={(e) => { e.stopPropagation(); setSharingItem(item); }} className="p-1.5 rounded-lg glass-panel text-[var(--text-secondary)]" title="Share / QR">
                               <Share2 size={12} />
                             </button>
                           </>
                         )}
                         {(isAdmin || (authUser && item.ownerUid === authUser.uid)) && (
-                          <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg bg-rose-500/20 text-rose-500">
+                          <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg bg-rose-500/20 text-rose-500" title="Delete">
                             <Trash2 size={12} />
                           </button>
                         )}
