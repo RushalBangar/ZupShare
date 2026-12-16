@@ -778,7 +778,7 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
         className="absolute -top-3 -left-3 z-30 hidden md:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-cyan-300 text-xs font-semibold shadow-xl backdrop-blur-md"
       >
         <Zap size={14} className="text-cyan-400 fill-cyan-400/20" />
-        <span>⚡ 140 MB/s Tus Upload</span>
+        <span>0 Logins on Lab PC</span>
       </motion.div>
 
       <motion.div
@@ -786,8 +786,8 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
         className="absolute -bottom-4 -right-2 z-30 hidden md:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-purple-500/30 text-purple-300 text-xs font-semibold shadow-xl backdrop-blur-md"
       >
-        <ShieldCheck size={14} className="text-purple-400" />
-        <span>🔒 AES-256 Encrypted</span>
+        <QrCode size={14} className="text-purple-400" />
+        <span>QR + Code Preview</span>
       </motion.div>
 
       {/* Main Glassmorphic Dashboard Card */}
@@ -807,11 +807,11 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
             <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-cyan-400/80 shadow-[0_0_8px_rgba(0,242,255,0.6)]" />
             <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-purple-400/80" />
             <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-600" />
-            <span className="ml-1 sm:ml-2 text-[11px] sm:text-xs font-mono font-medium text-foreground/50">ZupShare Vault</span>
+            <span className="ml-1 sm:ml-2 text-[11px] sm:text-xs font-mono font-medium text-foreground/50">ZupShare Hub</span>
           </div>
           <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-[9px] sm:text-[10px] font-mono text-cyan-300 font-semibold uppercase tracking-wider flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-ping" />
-            Live Hub
+            Public Hub
           </span>
         </div>
 
@@ -820,13 +820,13 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2 sm:gap-2.5">
               <div className="p-1.5 sm:p-2 rounded-lg bg-cyan-500/20 text-cyan-300">
-                <Archive size={14} className="sm:w-4 sm:h-4" />
+                <Code size={14} className="sm:w-4 sm:h-4" />
               </div>
               <div className="flex flex-col">
                 <span className="text-[11px] sm:text-xs font-semibold text-white truncate max-w-[130px] xs:max-w-[160px] sm:max-w-[180px]">
-                  project_assets_v3.zip
+                  os_lab_practical4.c
                 </span>
-                <span className="text-[9px] sm:text-[10px] text-foreground/50 font-mono">98.4 MB • Tus Upload</span>
+                <span className="text-[9px] sm:text-[10px] text-foreground/50 font-mono">42 KB • Public Lab Hub</span>
               </div>
             </div>
             <span className="text-[11px] sm:text-xs font-mono font-bold text-cyan-400">{uploadPercent}%</span>
@@ -844,14 +844,14 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
         {/* Mock Files Stream */}
         <div className="space-y-2 mb-3.5 sm:mb-4">
           <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-foreground/40 px-1 mb-1 flex items-center justify-between">
-            <span>Recent Public Shares</span>
-            <span>Public CDN</span>
+            <span>Recent Lab Practicals</span>
+            <span>Ready to Copy</span>
           </div>
 
           {[
-            { id: 'f1', name: 'galaxy_highres.png', size: '14.2 MB', icon: Image, color: 'text-pink-400', bg: 'bg-pink-500/15' },
-            { id: 'f2', name: 'quantum_engine.ts', size: '24 KB', icon: Code, color: 'text-green-400', bg: 'bg-green-500/15' },
-            { id: 'f3', name: 'demo_presentation.mp4', size: '42.8 MB', icon: Film, color: 'text-purple-400', bg: 'bg-purple-500/15' },
+            { id: 'f1', name: 'dbms_queries.sql', size: '18 KB', icon: Code, color: 'text-emerald-400', bg: 'bg-emerald-500/15' },
+            { id: 'f2', name: 'cn_assignment.pdf', size: '480 KB', icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/15' },
+            { id: 'f3', name: 'python_lab5.py', size: '12 KB', icon: Code, color: 'text-amber-400', bg: 'bg-amber-500/15' },
           ].map((file) => (
             <div
               key={file.id}
@@ -1046,6 +1046,21 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
           >
             <HeroInteractiveVisual onGetStarted={onGetStarted} />
           </motion.div>
+        </div>
+      </section>
+
+      {/* ── Supported Practical Formats Strip ── */}
+      <section className="py-5 px-6 border-y border-white/[0.06] bg-white/[0.02] backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs text-foreground/50">
+          <span className="font-semibold text-foreground/70 uppercase tracking-wider text-[10px]">Instant Preview For:</span>
+          {['.C / .CPP', '.PY', '.JAVA', '.SQL', '.PDF', '.HTML / .JS', '.ZIP', '.PNG / .JPG'].map((ext) => (
+            <span
+              key={ext}
+              className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] font-mono text-[11px] text-cyan-300/90"
+            >
+              {ext}
+            </span>
+          ))}
         </div>
       </section>
 
