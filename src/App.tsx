@@ -926,8 +926,8 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
 
         <div className="hidden md:flex items-center gap-6 text-xs font-medium text-foreground/70">
           <a href="#features" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Features</a>
+          <a href="#how-it-works" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">How It Works</a>
           <a href="#security" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Security</a>
-          <a href="#how-it-works" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Protocol</a>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -966,9 +966,9 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
             >
               <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse shrink-0"></span>
               <Sparkles size={13} className="text-cyan-400 shrink-0" />
-              <span className="text-cyan-300 font-mono text-[10px] sm:text-[11px] truncate">System Status: Optimal</span>
+              <span className="text-cyan-300 font-mono text-[10px] sm:text-[11px] truncate">Built for College Lab PCs</span>
               <span className="text-foreground/30 hidden xs:inline">|</span>
-              <span className="hidden xs:inline truncate">Secure Storage</span>
+              <span className="hidden xs:inline truncate">No WhatsApp / Gmail Login</span>
             </motion.div>
 
             {/* Headline */}
@@ -978,9 +978,9 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               transition={{ delay: 0.2, duration: 0.6 }}
               className="text-3xl xs:text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tighter leading-[1.1] font-jakarta text-white drop-shadow-2xl"
             >
-              ZupShare:
+              Share Practicals.
               <br />
-              <span className="text-gradient-cyan">Your Data, Among the Stars.</span>
+              <span className="text-gradient-cyan">Keep Your Logins Safe.</span>
             </motion.h1>
 
             {/* Subtitle */}
@@ -990,7 +990,7 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               transition={{ delay: 0.35, duration: 0.6 }}
               className="mt-4 sm:mt-6 text-sm sm:text-lg text-foreground/60 max-w-xl leading-relaxed font-body-lg"
             >
-              Encrypted. Ethereal. Infinite. Experience the ultimate cloud storage architecture designed for universal data operations.
+              Never sign into personal WhatsApp or Gmail on a shared college computer again. Drop lab code, PDFs, and notes in seconds—with an instant Public Hub and an isolated Private Safe Space.
             </motion.p>
 
             {/* CTAs */}
@@ -1004,19 +1004,19 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
                 onClick={onGetStarted}
                 className="group relative flex items-center justify-center gap-3 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-600 text-slate-950 font-bold text-sm sm:text-base shadow-2xl glow-effect hover:scale-105 transition-all duration-200"
               >
-                <span>Launch Drive 🚀</span>
+                <span>Open Public Hub</span>
                 <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform duration-200" />
               </button>
               <button
                 onClick={onOpenAuth}
                 className="flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl border border-cyan-500/40 hover:bg-cyan-500/10 text-cyan-300 font-semibold text-sm sm:text-base transition-all duration-200"
               >
-                <ShieldCheck size={18} className="text-cyan-400" />
-                Security Protocol 🔒
+                <Lock size={18} className="text-cyan-400" />
+                Private Safe Space
               </button>
             </motion.div>
 
-            {/* Technical Stats */}
+            {/* Accurate Platform Highlights */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1024,10 +1024,10 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               className="mt-8 sm:mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 w-full pt-6 sm:pt-8 border-t border-white/10"
             >
               {[
-                { val: '6,000+', label: 'Cosmic Node Stars' },
-                { val: '0ms', label: 'Light Speed CDN' },
-                { val: 'AES-512', label: 'Stellar Security' },
-                { val: '∞', label: 'Cosmic Capacity' },
+                { val: '0 Logins', label: 'For Public Lab Hub' },
+                { val: '5 MB', label: 'Max Per Practical' },
+                { val: '2 Spaces', label: 'Public & Private' },
+                { val: 'QR + Code', label: 'In-Browser Preview' },
               ].map((s, i) => (
                 <div key={i} className="flex flex-col items-start">
                   <span className="text-lg sm:text-2xl font-extrabold text-white tracking-tight font-jakarta">{s.val}</span>
@@ -1050,18 +1050,18 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
       </section>
 
       {/* ── Bento Grid Features ── */}
-      <section id="features" className="py-24 px-6 bg-white/[0.015]">
+      <section id="features" className="py-20 px-6 bg-white/[0.015]">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-16">
+          <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 text-xs font-medium mb-4">
-              Architecture Modules
+              Built for Students
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight font-jakarta text-white">Quantum Grid Modules</h2>
-            <p className="mt-4 text-foreground/50 max-w-md mx-auto">Engineered for absolute mathematical data isolation and light-speed CDN access.</p>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight font-jakarta text-white">Everything You Need in the Lab</h2>
+            <p className="mt-4 text-foreground/50 max-w-md mx-auto">Fast, friction-free sharing on shared computers—without risking your personal accounts.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Bento Card 1: Entropic Encryption */}
+            {/* Card 1: Zero-Login Public Hub */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -1069,20 +1069,20 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               className="glass-panel p-8 rounded-2xl flex flex-col gap-4 relative overflow-hidden group hover:-translate-y-2 transition-transform duration-300 border border-white/10"
             >
               <div className="absolute -top-10 -right-10 w-32 h-32 bg-cyan-500/20 rounded-full blur-[60px] group-hover:opacity-60 transition-opacity" />
-              <Shield size={36} className="text-cyan-400 mb-2" />
-              <h3 className="text-xl font-bold text-white font-jakarta">Entropic Encryption</h3>
+              <Globe size={36} className="text-cyan-400 mb-2" />
+              <h3 className="text-xl font-bold text-white font-jakarta">Zero-Login Public Hub</h3>
               <p className="text-xs text-foreground/50 leading-relaxed">
-                Military-grade AES protection interwoven with quantum-resistant algorithms. Your data exists in a state of absolute mathematical isolation.
+                Upload and download practicals, lab manuals, and assignments on any college PC without logging into WhatsApp Web or personal email.
               </p>
               <div className="mt-auto pt-4 border-t border-white/10 flex items-center justify-between">
                 <span className="px-2.5 py-1 bg-cyan-500/10 border border-cyan-500/30 rounded text-[10px] text-cyan-300 tracking-wider uppercase font-semibold">
-                  Protocol Active
+                  Instant Access
                 </span>
-                <Lock size={14} className="text-cyan-400/60" />
+                <Zap size={14} className="text-cyan-400/60" />
               </div>
             </motion.div>
 
-            {/* Bento Card 2: Zero-Latency CDN */}
+            {/* Card 2: In-App Code, PDF & QR */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -1091,17 +1091,18 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               className="glass-panel p-8 rounded-2xl flex flex-col gap-4 relative overflow-hidden group hover:-translate-y-2 transition-transform duration-300 border border-white/10"
             >
               <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-purple-500/20 rounded-full blur-[60px] group-hover:opacity-60 transition-opacity" />
-              <Zap size={36} className="text-purple-400 mb-2" />
-              <h3 className="text-xl font-bold text-white font-jakarta">Zero-Latency CDN</h3>
+              <Code size={36} className="text-purple-400 mb-2" />
+              <h3 className="text-xl font-bold text-white font-jakarta">Code Preview &amp; QR Share</h3>
               <p className="text-xs text-foreground/50 leading-relaxed">
-                Global light-speed access via strategically positioned edge nodes. Data propagation occurs instantly across the planetary network.
+                Preview C, Python, Java, and PDFs directly in the browser with one-click Copy Code, plus scannable QR codes to jump between phone and PC.
               </p>
-              <div className="w-full h-1 bg-white/10 rounded-full mt-auto relative overflow-hidden">
-                <div className="absolute top-0 left-0 h-full bg-gradient-to-r from-cyan-400 to-purple-500 w-full animate-pulse" />
+              <div className="mt-auto pt-4 border-t border-white/10 flex gap-2">
+                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded text-white font-mono">Copy Code</span>
+                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded text-white font-mono">QR Scan</span>
               </div>
             </motion.div>
 
-            {/* Bento Card 3: Infinite Capacity */}
+            {/* Card 3: Isolated Private Safe Space */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -1110,35 +1111,60 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               className="glass-panel p-8 rounded-2xl flex flex-col gap-4 relative overflow-hidden group hover:-translate-y-2 transition-transform duration-300 border border-white/10"
             >
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-blue-500/15 rounded-full blur-[60px] group-hover:opacity-60 transition-opacity" />
-              <Globe size={36} className="text-blue-400 mb-2" />
-              <h3 className="text-xl font-bold text-white font-jakarta">Infinite Capacity</h3>
+              <Shield size={36} className="text-blue-400 mb-2" />
+              <h3 className="text-xl font-bold text-white font-jakarta">Private Safe Space</h3>
               <p className="text-xs text-foreground/50 leading-relaxed">
-                Scaling beyond physical limits. Our storage grid dynamically expands in real-time to provide virtually limitless digital real estate.
+                Need to keep your own practicals private? Sign in to access a dedicated personal space locked to your Firebase account.
               </p>
-              <div className="mt-auto pt-4 flex gap-2">
-                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded text-white font-mono">Scalable</span>
-                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded text-white font-mono">Ethereal</span>
+              <div className="mt-auto pt-4 border-t border-white/10 flex items-center justify-between">
+                <span className="px-2.5 py-1 bg-violet-500/10 border border-violet-500/30 rounded text-[10px] text-violet-300 tracking-wider uppercase font-semibold">
+                  Per-User Isolated
+                </span>
+                <Lock size={14} className="text-violet-400/60" />
               </div>
             </motion.div>
           </div>
         </div>
       </section>
 
+      {/* ── How It Works Section ── */}
+      <section id="how-it-works" className="py-16 px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-jakarta text-white">How It Works</h2>
+            <p className="mt-2 text-sm text-foreground/50">Three simple steps from phone to college PC.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              { step: '01', title: 'Drop Your Practicals', desc: 'Drag & drop one or multiple files (up to 5 MB each) into Public Hub or your Private Space.' },
+              { step: '02', title: 'Scan QR or Open Hub', desc: 'Open ZupShare on the lab PC or scan the file QR code from your phone—no WhatsApp login needed.' },
+              { step: '03', title: 'Preview, Copy & Go', desc: 'View PDFs and source code right in the browser, copy code in one click, and log out safely.' },
+            ].map((item) => (
+              <div key={item.step} className="glass-panel p-6 rounded-2xl border border-white/10 flex flex-col gap-2">
+                <span className="text-xs font-mono font-bold text-cyan-400">STEP {item.step}</span>
+                <h3 className="text-base font-bold text-white font-jakarta">{item.title}</h3>
+                <p className="text-xs text-foreground/50 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── Security & Safe Space Section ── */}
-      <section id="security" className="py-20 px-6">
+      <section id="security" className="py-16 px-6">
         <div className="max-w-4xl mx-auto glass-panel p-10 sm:p-12 rounded-3xl border border-cyan-500/20 bg-gradient-to-b from-cyan-500/10 to-purple-500/5 text-center relative overflow-hidden">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-80 h-28 bg-cyan-500/20 blur-[70px] rounded-full" />
           <h2 className="text-3xl sm:text-4xl font-extrabold font-jakarta tracking-tight text-white mb-4">
-            Encrypted Private Safe Space 🔒
+            Private Safe Space, Strictly Isolated
           </h2>
-          <p className="text-foreground/60 max-w-md mx-auto mb-8 text-sm leading-relaxed">
-            Need private storage? Sign in to unlock your personal encrypted drive isolated per account.
+          <p className="text-foreground/60 max-w-lg mx-auto mb-8 text-sm leading-relaxed">
+            Every private file is protected by Firebase Authentication, Firestore Security Rules, and token-verified backend streaming—no one else can view or download your private practicals.
           </p>
           <button
             onClick={onOpenAuth}
             className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-bold text-sm shadow-xl shadow-purple-600/30 transition-all"
           >
-            Enter Safe Space 🔒
+            Enter Safe Space
           </button>
         </div>
       </section>
