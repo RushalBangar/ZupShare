@@ -9,6 +9,8 @@ import {
 } from 'firebase/auth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import {
+  wakeUpServer,
+  fetchFileText,
   getFileUrl,
   uploadFileToDrive,
   createFolderInDb,
@@ -16,13 +18,15 @@ import {
   fetchAdminFiles,
   fetchAdminStats,
 } from './api';
+import QRCode from 'qrcode';
 import {
   Folder, File as FileIcon, Upload, Plus, ChevronRight, Home,
   Loader2, Download, AlertCircle, X, Image, FileText,
   Film, Music, Archive, Code, CheckCircle2, FolderOpen,
   Cloud, Shield, Zap, Globe, ArrowRight, ArrowLeft,
   Sparkles, Lock, LogOut, Star, Search, Share2, Copy, Check,
-  BarChart2, Key, Eye, EyeOff, ShieldCheck, ChevronLeft, Trash2
+  BarChart2, Key, Eye, EyeOff, ShieldCheck, ChevronLeft, Trash2,
+  LayoutGrid, List, ArrowUpDown, QrCode
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -36,6 +40,7 @@ type FileItem = {
   space?: SpaceMode;
   ownerUid?: string;
   ownerEmail?: string | null;
+  createdAtSeconds?: number;
 };
 
 type Toast = {
@@ -77,7 +82,16 @@ function isDocument(name: string) {
 
 function isCode(name: string) {
   const ext = name.split('.').pop()?.toLowerCase() || '';
-  return ['js', 'ts', 'tsx', 'jsx', 'py', 'java', 'cpp', 'c', 'go', 'rs', 'html', 'css', 'json'].includes(ext);
+  return ['js', 'ts', 'tsx', 'jsx', 'py', 'java', 'cpp', 'c', 'h', 'go', 'rs', 'html', 'css', 'json', 'sql', 'sh'].includes(ext);
+}
+
+function isPdf(name: string) {
+  return (name.split('.').pop()?.toLowerCase() || '') === 'pdf';
+}
+
+function isTextOrCode(name: string) {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  return isCode(name) || ['txt', 'md', 'csv', 'xml', 'yaml', 'yml', 'log'].includes(ext);
 }
 
 function getFileIcon(name: string) {
@@ -192,10 +206,21 @@ function Footer() {
 function ShareModal({ item, onClose, addToast }: { item: FileItem; onClose: () => void; addToast: (type: 'success' | 'error', msg: string) => void }) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
 
   const publicUrl = useMemo(() => {
     return getFileUrl(item.id, false);
   }, [item.id]);
+
+  const appShareUrl = useMemo(() => {
+    return `${window.location.origin}/?file=${encodeURIComponent(item.id)}`;
+  }, [item.id]);
+
+  useEffect(() => {
+    QRCode.toDataURL(appShareUrl, { width: 168, margin: 1 })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(''));
+  }, [appShareUrl]);
 
   const markdownSnippet = `![${item.name}](${publicUrl})`;
 
@@ -277,6 +302,26 @@ function ShareModal({ item, onClose, addToast }: { item: FileItem; onClose: () =
             </div>
           )}
 
+          {qrDataUrl && (
+            <div className="flex items-center gap-4 p-3.5 rounded-xl bg-white/5 border border-white/10">
+              <img src={qrDataUrl} alt="QR Code" className="w-24 h-24 rounded-lg bg-white p-1 shrink-0" />
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
+                  <QrCode size={14} className="text-primary" /> Scan on Phone / Lab PC
+                </div>
+                <p className="text-[11px] text-foreground/50 leading-relaxed">
+                  Scan this QR code to open the file directly in ZupShare without typing.
+                </p>
+                <button
+                  onClick={() => copyToClipboard(appShareUrl, false)}
+                  className="text-[11px] text-primary hover:underline font-medium"
+                >
+                  Copy ZupShare Page Link
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300 flex items-start gap-2.5 leading-relaxed">
             <Globe size={16} className="shrink-0 mt-0.5" />
             <span>Anyone with this link can view or download this file directly without signing in.</span>
@@ -310,24 +355,46 @@ function LightboxModal({
   const currentItem = items[currentIndex];
   const [zoom, setZoom] = useState(1);
 
-  const mediaItems = useMemo(() => items.filter(i => !i.isFolder && (isPhoto(i.name) || isVideo(i.name))), [items]);
+  const mediaItems = useMemo(
+    () => items.filter(i => !i.isFolder && (isPhoto(i.name) || isVideo(i.name) || isPdf(i.name) || isTextOrCode(i.name))),
+    [items]
+  );
   const currentMediaIndex = useMemo(() => mediaItems.findIndex(i => i.fullPath === currentItem?.fullPath), [mediaItems, currentItem]);
 
   const [previewUrl, setPreviewUrl] = useState('');
+  const [textContent, setTextContent] = useState<string | null>(null);
+  const [loadingText, setLoadingText] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
     let active = true;
+    setTextContent(null);
     if (!currentItem) {
       setPreviewUrl('');
       return;
     }
-    if (currentItem.space === 'private' && auth.currentUser) {
-      auth.currentUser.getIdToken().then((token) => {
-        if (active) setPreviewUrl(getFileUrl(currentItem.id, false, token));
-      });
-    } else {
-      setPreviewUrl(getFileUrl(currentItem.id, false));
-    }
+
+    const load = async () => {
+      const token = currentItem.space === 'private' && auth.currentUser
+        ? await auth.currentUser.getIdToken()
+        : null;
+      if (!active) return;
+      setPreviewUrl(getFileUrl(currentItem.id, false, token));
+
+      if (isTextOrCode(currentItem.name)) {
+        setLoadingText(true);
+        try {
+          const txt = await fetchFileText(currentItem.id, token);
+          if (active) setTextContent(txt);
+        } catch {
+          if (active) setTextContent('// Unable to load preview. Click Download to view file.');
+        } finally {
+          if (active) setLoadingText(false);
+        }
+      }
+    };
+
+    load();
     return () => { active = false; };
   }, [currentItem]);
 
@@ -353,6 +420,15 @@ function LightboxModal({
 
   const isImg = isPhoto(currentItem.name);
   const isVid = isVideo(currentItem.name);
+  const isPdfDoc = isPdf(currentItem.name);
+  const isCodeDoc = isTextOrCode(currentItem.name);
+
+  const handleCopyCode = () => {
+    if (!textContent) return;
+    navigator.clipboard.writeText(textContent);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
 
   return (
     <div className="fixed inset-0 z-[150] bg-black/95 backdrop-blur-xl flex flex-col justify-between overflow-hidden">
@@ -429,6 +505,37 @@ function LightboxModal({
           />
         ) : isVid ? (
           <video src={previewUrl} controls autoPlay className="max-h-[82vh] max-w-[88vw] rounded-lg shadow-2xl" />
+        ) : isPdfDoc ? (
+          <iframe
+            src={previewUrl}
+            title={currentItem.name}
+            className="w-[88vw] h-[82vh] rounded-xl border border-white/10 bg-white"
+          />
+        ) : isCodeDoc ? (
+          <div className="w-[88vw] max-w-4xl h-[78vh] rounded-2xl bg-[#0d1117] border border-white/15 flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">
+              <span className="text-xs font-mono text-white/60">{currentItem.name}</span>
+              <button
+                onClick={handleCopyCode}
+                disabled={loadingText || !textContent}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/20 hover:bg-primary/30 text-blue-300 border border-primary/30 text-xs font-semibold transition-colors"
+              >
+                {copiedCode ? <Check size={13} /> : <Copy size={13} />}
+                {copiedCode ? 'Copied!' : 'Copy Code'}
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-4">
+              {loadingText ? (
+                <div className="h-full flex items-center justify-center text-white/50 gap-2 text-xs">
+                  <Loader2 className="animate-spin" size={16} /> Loading code preview...
+                </div>
+              ) : (
+                <pre className="text-xs sm:text-sm font-mono text-slate-200 whitespace-pre-wrap break-words leading-relaxed select-text">
+                  <code>{textContent}</code>
+                </pre>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="text-center p-8 rounded-2xl bg-white/5 border border-white/10">
             <FileText size={64} className="text-white/40 mx-auto mb-4" />
@@ -1066,7 +1173,12 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
 
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadFileName, setUploadFileName] = useState('');
+  const [isServerWaking, setIsServerWaking] = useState(false);
   const [isAdminMode, setIsAdminMode] = useState(false);
+  const [adminSpaceFilter, setAdminSpaceFilter] = useState<'all' | 'public' | 'private'>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState<'newest' | 'name' | 'size'>('newest');
   const [driveStats, setDriveStats] = useState<{ used: number; limit: number; totalFiles: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1074,6 +1186,10 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     if (!authUser?.email || !ADMIN_EMAIL) return false;
     return authUser.email.toLowerCase() === ADMIN_EMAIL;
   }, [authUser]);
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('zupshare_starred_paths', JSON.stringify(starredPaths));
@@ -1103,8 +1219,13 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     setLoading(true);
     try {
       if (isAdmin && isAdminMode) {
-        const allFiles = await fetchAdminFiles();
-        setItems(allFiles);
+        const rawFiles = await fetchAdminFiles();
+        const normalized: FileItem[] = rawFiles.map((f: any) => ({
+          ...f,
+          createdAtSeconds: f.createdAt?._seconds || f.createdAt?.seconds || 0,
+        }));
+        setItems(normalized);
+        setSelectedIds([]);
         try {
           const stats = await fetchAdminStats();
           if (stats?.storageQuota) {
@@ -1146,6 +1267,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
           space: data.space,
           ownerUid: data.ownerUid,
           ownerEmail: data.ownerEmail,
+          createdAtSeconds: data.createdAt?.seconds || 0,
         };
         if (entry.isFolder) folders.push(entry);
         else files.push(entry);
@@ -1200,9 +1322,10 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     };
   }, [items]);
 
-  // Filtered files list based on Search and Category
+  // Filtered & sorted files list
   const filteredItems = useMemo(() => {
-    return items.filter(item => {
+    const filtered = items.filter(item => {
+      if (isAdminMode && adminSpaceFilter !== 'all' && item.space !== adminSpaceFilter) return false;
       const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
       if (!matchesSearch) return false;
 
@@ -1216,34 +1339,56 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
       if (activeCategory === 'archives') return isArchive(item.name);
       return true;
     });
-  }, [items, searchQuery, activeCategory, isStarred]);
 
-  const uploadFile = useCallback(async (file: File) => {
+    return [...filtered].sort((a, b) => {
+      if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+      if (sortBy === 'newest') return (b.createdAtSeconds || 0) - (a.createdAtSeconds || 0);
+      if (sortBy === 'size') return (b.size || 0) - (a.size || 0);
+      return a.name.localeCompare(b.name);
+    });
+  }, [items, searchQuery, activeCategory, isStarred, sortBy, isAdminMode, adminSpaceFilter]);
+
+  const uploadFiles = useCallback(async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
     const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-    if (file.size > MAX_SIZE) {
-      addToast('error', 'File size exceeds 5MB limit');
-      return;
-    }
+    const validFiles = files.filter((f) => {
+      if (f.size > MAX_SIZE) {
+        addToast('error', `"${f.name}" exceeds 5MB limit`);
+        return false;
+      }
+      return true;
+    });
+    if (validFiles.length === 0) return;
 
     setIsUploadModalOpen(false);
-    setUploadFileName(file.name);
-    setUploadProgress(0);
+    setIsServerWaking(false);
+    const wakeTimer = setTimeout(() => setIsServerWaking(true), 3500);
 
     try {
-      await uploadFileToDrive(file, effectivePath, spaceMode, (pct) => {
-        setUploadProgress(pct);
-      });
+      for (let i = 0; i < validFiles.length; i++) {
+        const file = validFiles[i];
+        setUploadFileName(validFiles.length > 1 ? `(${i + 1}/${validFiles.length}) ${file.name}` : file.name);
+        setUploadProgress(0);
+        await uploadFileToDrive(file, effectivePath, spaceMode, (pct) => {
+          setUploadProgress(pct);
+        });
+      }
       setUploadProgress(100);
       setTimeout(() => {
         setUploadProgress(null);
         setUploadFileName('');
         fetchFiles(effectivePath);
-      }, 600);
-      addToast('success', `"${file.name}" uploaded successfully`);
+      }, 500);
+      addToast('success', validFiles.length > 1 ? `${validFiles.length} files uploaded` : `"${validFiles[0].name}" uploaded`);
     } catch (err: any) {
       addToast('error', err.message || 'Upload failed');
       setUploadProgress(null);
       setUploadFileName('');
+    } finally {
+      clearTimeout(wakeTimer);
+      setIsServerWaking(false);
     }
   }, [effectivePath, spaceMode, fetchFiles, addToast]);
 
@@ -1288,12 +1433,40 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
     }
   };
 
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected item(s)?`)) return;
+    let deletedCount = 0;
+    for (const id of selectedIds) {
+      try {
+        await deleteFileDoc(id);
+        deletedCount++;
+      } catch {
+        // continue deleting remaining
+      }
+    }
+    setSelectedIds([]);
+    addToast('success', `Deleted ${deletedCount} item(s)`);
+    fetchFiles(effectivePath);
+  };
+
+  // Auto-open shared ?file=<docId> link
+  useEffect(() => {
+    const fileId = new URLSearchParams(window.location.search).get('file');
+    if (!fileId || items.length === 0) return;
+    const idx = items.findIndex((f) => f.id === fileId);
+    if (idx !== -1) {
+      setLightboxIndex(idx);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [items]);
+
   const pathParts = currentPath.split('/').filter(Boolean);
 
   return (
     <div
       className="min-h-screen flex flex-col"
-      onDrop={(e) => { e.preventDefault(); setIsDraggingOver(false); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); }}
+      onDrop={(e) => { e.preventDefault(); setIsDraggingOver(false); if (e.dataTransfer.files.length > 0) uploadFiles(e.dataTransfer.files); }}
       onDragOver={(e) => { e.preventDefault(); setIsDraggingOver(true); }}
       onDragLeave={() => setIsDraggingOver(false)}
     >
@@ -1348,7 +1521,10 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
               <Loader2 className="animate-spin text-primary shrink-0" size={18} />
               <div className="flex-1">
                 <div className="flex justify-between text-sm mb-1.5">
-                  <span className="font-medium truncate max-w-xs">{uploadFileName}</span>
+                  <span className="font-medium truncate max-w-xs">
+                    {uploadFileName}
+                    {isServerWaking && <span className="ml-2 text-xs text-amber-300 font-normal">(Waking storage server ~30s...)</span>}
+                  </span>
                   <span className="text-foreground/60 shrink-0 ml-2">{Math.round(uploadProgress)}%</span>
                 </div>
                 <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
@@ -1471,11 +1647,55 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
           </div>
 
           <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden flex">
-            {storageAnalytics.photosPct > 0 && <div style={{ width: `${storageAnalytics.photosPct}%` }} className="bg-pink-500 h-full" title="Photos" />}
-            {storageAnalytics.videosPct > 0 && <div style={{ width: `${storageAnalytics.videosPct}%` }} className="bg-purple-500 h-full" title="Videos" />}
-            {storageAnalytics.docsPct > 0 && <div style={{ width: `${storageAnalytics.docsPct}%` }} className="bg-blue-500 h-full" title="Documents" />}
-            {storageAnalytics.archivesPct > 0 && <div style={{ width: `${storageAnalytics.archivesPct}%` }} className="bg-orange-500 h-full" title="Archives" />}
+            {isAdminMode && driveStats ? (
+              <div
+                style={{ width: `${Math.min(100, (driveStats.used / driveStats.limit) * 100)}%` }}
+                className="bg-amber-400 h-full transition-all"
+                title="15 GB Drive Quota Used"
+              />
+            ) : (
+              <>
+                {storageAnalytics.photosPct > 0 && <div style={{ width: `${storageAnalytics.photosPct}%` }} className="bg-pink-500 h-full" title="Photos" />}
+                {storageAnalytics.videosPct > 0 && <div style={{ width: `${storageAnalytics.videosPct}%` }} className="bg-purple-500 h-full" title="Videos" />}
+                {storageAnalytics.docsPct > 0 && <div style={{ width: `${storageAnalytics.docsPct}%` }} className="bg-blue-500 h-full" title="Documents" />}
+                {storageAnalytics.archivesPct > 0 && <div style={{ width: `${storageAnalytics.archivesPct}%` }} className="bg-orange-500 h-full" title="Archives" />}
+              </>
+            )}
           </div>
+
+          {spaceMode === 'private' && authUser && !isAdminMode && (
+            <div className="mt-3 px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-500/20 text-[11px] text-violet-200 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5"><Shield size={12} className="text-violet-400 shrink-0" /> On a shared college PC? Remember to click <strong>Logout</strong> when finished.</span>
+            </div>
+          )}
+
+          {isAdminMode && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+              <div className="flex items-center gap-1.5 text-xs">
+                {(['all', 'public', 'private'] as const).map((sp) => (
+                  <button
+                    key={sp}
+                    onClick={() => setAdminSpaceFilter(sp)}
+                    className={`px-2.5 py-1 rounded-lg capitalize font-medium transition-colors ${
+                      adminSpaceFilter === sp
+                        ? 'bg-amber-500/30 text-amber-200 border border-amber-500/40'
+                        : 'bg-white/5 text-foreground/60 hover:text-foreground'
+                    }`}
+                  >
+                    {sp}
+                  </button>
+                ))}
+              </div>
+              {selectedIds.length > 0 && (
+                <button
+                  onClick={handleBulkDelete}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 text-xs font-semibold"
+                >
+                  <Trash2 size={12} /> Delete Selected ({selectedIds.length})
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center gap-4 mt-2.5 text-[11px] text-foreground/50 flex-wrap">
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-500" /> Photos</span>
@@ -1518,6 +1738,33 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                 {cat}
               </button>
             ))}
+
+            <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
+
+            <button
+              onClick={() => setSortBy((s) => (s === 'newest' ? 'name' : s === 'name' ? 'size' : 'newest'))}
+              className="px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-foreground/70 hover:text-foreground flex items-center gap-1 whitespace-nowrap"
+              title="Change sort order"
+            >
+              <ArrowUpDown size={12} /> <span className="capitalize">{sortBy}</span>
+            </button>
+
+            <div className="flex bg-white/5 border border-white/10 rounded-xl p-0.5 shrink-0">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`p-1.5 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-primary text-white' : 'text-foreground/60 hover:text-foreground'}`}
+                title="Grid view"
+              >
+                <LayoutGrid size={13} />
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={`p-1.5 rounded-lg transition-colors ${viewMode === 'list' ? 'bg-primary text-white' : 'text-foreground/60 hover:text-foreground'}`}
+                title="List view"
+              >
+                <List size={13} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1573,31 +1820,124 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              <div className={viewMode === 'grid'
+                ? 'grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3'
+                : 'flex flex-col gap-2'
+              }>
                 <AnimatePresence>
                   {filteredItems.map((item, i) => {
                     const fileType = item.isFolder ? null : getFileIcon(item.name);
                     const starred = isStarred(item.fullPath);
+                    const isSelected = selectedIds.includes(item.id);
+                    const canPreview = !item.isFolder && (isPhoto(item.name) || isVideo(item.name) || isPdf(item.name) || isTextOrCode(item.name));
+
+                    const handleItemClick = () => {
+                      if (item.isFolder) {
+                        setCurrentPath(item.fullPath.replace(`private/${authUser?.uid}/`, ''));
+                      } else if (canPreview) {
+                        const idx = items.findIndex(f => f.fullPath === item.fullPath);
+                        if (idx !== -1) setLightboxIndex(idx);
+                      } else {
+                        handleDownload(item);
+                      }
+                    };
+
+                    if (viewMode === 'list') {
+                      return (
+                        <motion.div
+                          key={item.id}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.01, duration: 0.15 }}
+                          onClick={handleItemClick}
+                          className={`glass rounded-xl px-4 py-2.5 cursor-pointer group hover:border-white/20 hover:bg-white/[0.06] transition-all flex items-center gap-3 ${
+                            isSelected ? 'border-amber-400/60 bg-amber-500/10' : ''
+                          }`}
+                        >
+                          {isAdminMode && (
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => toggleSelect(item.id)}
+                              className="accent-amber-400 rounded shrink-0"
+                            />
+                          )}
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            item.isFolder ? 'bg-accent/20 text-accent' : `${fileType!.bg} ${fileType!.color}`
+                          }`}>
+                            {item.isFolder ? <Folder size={16} /> : (() => { const Icon = fileType!.Icon; return <Icon size={16} />; })()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-xs truncate">{item.name}</p>
+                            {isAdminMode && (
+                              <p className="text-[10px] text-foreground/40 truncate">
+                                {item.space} · {item.ownerEmail || item.ownerUid}
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-mono text-foreground/40 shrink-0 hidden sm:inline">
+                            {item.isFolder ? 'Folder' : formatSize(item.size)}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!item.isFolder && (
+                              <>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); toggleStar(item.fullPath); }}
+                                  className={`p-1.5 rounded-lg border transition-colors ${starred ? 'bg-amber-500/30 text-amber-300 border-amber-500/50' : 'bg-white/10 hover:bg-white/20 text-white/70'}`}
+                                >
+                                  <Star size={12} fill={starred ? 'currentColor' : 'none'} />
+                                </button>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setSharingItem(item); }}
+                                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 transition-colors"
+                                >
+                                  <Share2 size={12} />
+                                </button>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleDownload(item); }}
+                                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 transition-colors"
+                                  title="Download"
+                                >
+                                  <Download size={12} />
+                                </button>
+                              </>
+                            )}
+                            {(isAdmin || (authUser && item.ownerUid === authUser.uid)) && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleDelete(item); }}
+                                className="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
+                        </motion.div>
+                      );
+                    }
 
                     return (
                       <motion.div
-                        key={item.fullPath}
+                        key={item.id}
                         initial={{ opacity: 0, scale: 0.92 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: i * 0.02, duration: 0.2 }}
+                        transition={{ delay: i * 0.015, duration: 0.18 }}
                         whileHover={{ y: -3, scale: 1.02 }}
-                        onClick={() => {
-                          if (item.isFolder) {
-                            setCurrentPath(item.fullPath.replace(`private/${authUser?.uid}/`, ''));
-                          } else if (isPhoto(item.name) || isVideo(item.name)) {
-                            const idx = items.findIndex(f => f.fullPath === item.fullPath);
-                            if (idx !== -1) setLightboxIndex(idx);
-                          } else {
-                            handleDownload(item);
-                          }
-                        }}
-                        className="glass rounded-xl p-4 cursor-pointer group hover:border-white/20 hover:bg-white/[0.06] hover:shadow-lg transition-all flex flex-col gap-2.5 relative overflow-hidden"
+                        onClick={handleItemClick}
+                        className={`glass rounded-xl p-4 cursor-pointer group hover:border-white/20 hover:bg-white/[0.06] hover:shadow-lg transition-all flex flex-col gap-2.5 relative overflow-hidden ${
+                          isSelected ? 'border-amber-400/60 bg-amber-500/10' : ''
+                        }`}
                       >
+                        {isAdminMode && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleSelect(item.id)}
+                            className="absolute top-2 left-2 z-10 accent-amber-400"
+                          />
+                        )}
                         {/* Star Indicator & Quick Actions */}
                         <div className="absolute top-2 right-2 flex gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
                           {!item.isFolder && (
@@ -1708,7 +2048,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                 <Upload size={28} className="text-primary" />
                 <p className="font-semibold text-sm">Click or drop file here</p>
               </div>
-              <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => { if (e.target.files?.[0]) uploadFile(e.target.files[0]); }} />
+              <input type="file" multiple ref={fileInputRef} className="hidden" onChange={(e) => { if (e.target.files && e.target.files.length > 0) uploadFiles(e.target.files); }} />
             </motion.div>
           </div>
         )}
@@ -1719,10 +2059,16 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
 
 // ─── Root App ────────────────────────────────────────────────────────────────
 function App() {
-  const [view, setView] = useState<View>('landing');
+  const [view, setView] = useState<View>(() => {
+    return new URLSearchParams(window.location.search).get('file') ? 'app' : 'landing';
+  });
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+
+  useEffect(() => {
+    wakeUpServer();
+  }, []);
 
   const addToast = useCallback((type: 'success' | 'error', message: string) => {
     const id = Date.now().toString();

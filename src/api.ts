@@ -91,6 +91,25 @@ export async function deleteFileDoc(docId: string) {
   return data;
 }
 
+export async function wakeUpServer(): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchFileText(docId: string, token?: string | null): Promise<string> {
+  const url = getFileUrl(docId, false, token);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Failed to load file preview');
+  return res.text();
+}
+
 export async function fetchAdminFiles() {
   const token = await getIdToken();
   if (!token) throw new Error('Sign in required');

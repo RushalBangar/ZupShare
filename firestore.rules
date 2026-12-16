@@ -2,9 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
-      // Replace YOUR_ADMIN_UID with your Firebase Auth UID (or set a custom claim admin: true)
       return request.auth != null && (
-        request.auth.uid == 'YOUR_ADMIN_UID' ||
+        request.auth.token.email == 'rushalbangar19@gmail.com' ||
         request.auth.token.admin == true
       );
     }
