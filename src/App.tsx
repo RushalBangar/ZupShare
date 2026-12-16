@@ -113,31 +113,6 @@ function formatSize(bytes?: number) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-// ─── Floating file-type icon for hero ───────────────────────────────────────
-function FloatingIcon({
-  icon: Icon, color, bg, style, delay = 0
-}: {
-  icon: React.ElementType; color: string; bg: string;
-  style: React.CSSProperties; delay?: number;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.5 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay, duration: 0.5, type: 'spring' }}
-      className={`absolute w-12 h-12 rounded-2xl ${bg} border border-white/10 flex items-center justify-center shadow-xl backdrop-blur-sm pointer-events-none hidden lg:flex`}
-      style={style}
-    >
-      <motion.div
-        animate={{ y: [0, -8, 0], rotate: [0, 4, 0] }}
-        transition={{ duration: 3 + delay, repeat: Infinity, ease: 'easeInOut', delay: delay * 0.5 }}
-      >
-        <Icon size={22} className={color} />
-      </motion.div>
-    </motion.div>
-  );
-}
-
 // ─── Footer ─────────────────────────────────────────────────────────────────
 function Footer() {
   return (
@@ -897,15 +872,6 @@ function HeroInteractiveVisual({ onGetStarted }: { onGetStarted: () => void }) {
 
 // ─── Landing Page ────────────────────────────────────────────────────────────
 function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; onOpenAuth: () => void }) {
-  const floatingIcons = [
-    { icon: Image, color: 'text-pink-400', bg: 'bg-pink-500/15', style: { top: '15%', left: '4%' }, delay: 0.2 },
-    { icon: Film, color: 'text-purple-400', bg: 'bg-purple-500/15', style: { top: '65%', left: '3%' }, delay: 0.5 },
-    { icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/15', style: { top: '35%', right: '4%' }, delay: 0.3 },
-    { icon: Archive, color: 'text-orange-400', bg: 'bg-orange-500/15', style: { top: '75%', right: '5%' }, delay: 0.6 },
-    { icon: Code, color: 'text-green-400', bg: 'bg-green-500/15', style: { top: '82%', left: '10%' }, delay: 0.4 },
-    { icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/15', style: { top: '12%', right: '15%' }, delay: 0.7 },
-  ];
-
   return (
     <div className="min-h-screen flex flex-col relative overflow-x-hidden">
       <DeepSpaceBackground />
@@ -948,12 +914,7 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
       </motion.nav>
 
       {/* ── 2-Column Hero Section ── */}
-      <section className="relative flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 pt-28 sm:pt-36 pb-12 sm:pb-16 min-h-[80vh] sm:min-h-[85vh] flex items-center">
-        {/* Floating file icons */}
-        {floatingIcons.map((fi, i) => (
-          <FloatingIcon key={i} {...fi} />
-        ))}
-
+      <section className="relative flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 pt-24 sm:pt-28 pb-10 sm:pb-14 min-h-[82vh] flex items-center">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-center w-full">
           {/* Left Column: Hero Copy */}
           <div className="lg:col-span-7 flex flex-col items-start text-left z-10">
@@ -962,13 +923,13 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold mb-4 sm:mb-6 shadow-[0_0_15px_rgba(0,242,255,0.2)] max-w-full overflow-hidden"
+              className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold mb-4 sm:mb-5 shadow-[0_0_15px_rgba(0,242,255,0.2)] max-w-full overflow-hidden"
             >
               <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse shrink-0"></span>
               <Sparkles size={13} className="text-cyan-400 shrink-0" />
               <span className="text-cyan-300 font-mono text-[10px] sm:text-[11px] truncate">Built for College Lab PCs</span>
-              <span className="text-foreground/30 hidden xs:inline">|</span>
-              <span className="hidden xs:inline truncate">No WhatsApp / Gmail Login</span>
+              <span className="text-foreground/30 hidden sm:inline">|</span>
+              <span className="hidden sm:inline truncate">No WhatsApp / Gmail Login</span>
             </motion.div>
 
             {/* Headline */}
@@ -998,18 +959,18 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
-              className="mt-6 sm:mt-8 flex flex-col xs:flex-row items-stretch xs:items-center gap-3.5 w-full xs:w-auto"
+              className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto"
             >
               <button
                 onClick={onGetStarted}
-                className="group relative flex items-center justify-center gap-3 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-600 text-slate-950 font-bold text-sm sm:text-base shadow-2xl glow-effect hover:scale-105 transition-all duration-200"
+                className="group relative flex items-center justify-center gap-3 px-6 sm:px-7 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-600 text-slate-950 font-bold text-sm sm:text-base shadow-2xl glow-effect hover:scale-[1.03] transition-all duration-200 whitespace-nowrap"
               >
                 <span>Open Public Hub</span>
                 <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform duration-200" />
               </button>
               <button
                 onClick={onOpenAuth}
-                className="flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl border border-cyan-500/40 hover:bg-cyan-500/10 text-cyan-300 font-semibold text-sm sm:text-base transition-all duration-200"
+                className="flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-2xl border border-cyan-500/40 hover:bg-cyan-500/10 text-cyan-300 font-semibold text-sm sm:text-base transition-all duration-200 whitespace-nowrap"
               >
                 <Lock size={18} className="text-cyan-400" />
                 Private Safe Space
@@ -1021,7 +982,7 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.7 }}
-              className="mt-8 sm:mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 w-full pt-6 sm:pt-8 border-t border-white/10"
+              className="mt-7 sm:mt-9 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 w-full pt-5 sm:pt-6 border-t border-white/10"
             >
               {[
                 { val: '0 Logins', label: 'For Public Lab Hub' },
