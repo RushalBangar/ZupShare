@@ -593,56 +593,68 @@ export function AuthModal({
           <motion.div
             animate={{ x: isSignup ? '0%' : '100%' }}
             transition={{ type: 'spring', stiffness: 280, damping: 28 }}
-            className="hidden md:flex absolute top-0 left-0 w-1/2 h-full z-20 p-8 flex-col items-center justify-center text-center text-white bg-gradient-to-br from-sky-600 via-indigo-600 to-violet-700 shadow-2xl"
+            className="hidden md:flex absolute top-0 left-0 w-1/2 h-full z-20 p-8 flex-col items-center justify-center text-center text-white bg-[#0b101d]/95 backdrop-blur-2xl border-r border-l border-white/10 overflow-hidden shadow-2xl"
           >
-            <div className="p-3 rounded-2xl bg-white/15 backdrop-blur-sm mb-4">
-              <Lock size={26} />
+            {/* Subtle ambient glow orbs */}
+            <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-sky-500/20 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-16 -right-16 w-48 h-48 rounded-full bg-violet-500/25 blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex flex-col items-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-medium text-sky-300 mb-5">
+                <Lock size={12} />
+                <span>Private Safe Space</span>
+              </div>
+
+              <AnimatePresence mode="wait">
+                {isSignup ? (
+                  <motion.div
+                    key="overlay-login"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-3"
+                  >
+                    <h4 className="text-2xl font-extrabold font-jakarta tracking-tight">Welcome Back</h4>
+                    <p className="text-xs text-slate-300 leading-relaxed max-w-[240px] mx-auto">
+                      Already registered? Log in to access your private practicals and notes.
+                    </p>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setMode('login')}
+                        className="px-6 py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold shadow-lg transition-all"
+                      >
+                        ← Go to Log In
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="overlay-signup"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-3"
+                  >
+                    <h4 className="text-2xl font-extrabold font-jakarta tracking-tight">New Here?</h4>
+                    <p className="text-xs text-slate-300 leading-relaxed max-w-[240px] mx-auto">
+                      Create a free private account so nobody else on campus can view your files.
+                    </p>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setMode('signup')}
+                        className="px-6 py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold shadow-lg transition-all"
+                      >
+                        Create Account →
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-            <AnimatePresence mode="wait">
-              {isSignup ? (
-                <motion.div
-                  key="overlay-login"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-3"
-                >
-                  <h4 className="text-xl font-extrabold font-jakarta">Already Have an Account?</h4>
-                  <p className="text-xs text-white/80 leading-relaxed max-w-[230px] mx-auto">
-                    Log in with your email and password to open your Private Safe Space.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setMode('login')}
-                    className="mt-2 px-6 py-2.5 rounded-xl border border-white/40 bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
-                  >
-                    ← Go to Log In
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="overlay-signup"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-3"
-                >
-                  <h4 className="text-xl font-extrabold font-jakarta">New Student?</h4>
-                  <p className="text-xs text-white/80 leading-relaxed max-w-[230px] mx-auto">
-                    Create a free private account to store your personal practicals safely.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setMode('signup')}
-                    className="mt-2 px-6 py-2.5 rounded-xl border border-white/40 bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
-                  >
-                    Create Account →
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </motion.div>
         </div>
       </motion.div>
