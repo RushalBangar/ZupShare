@@ -881,34 +881,34 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-6xl rounded-2xl border border-white/10 bg-background/85 backdrop-blur-xl shadow-[0_0_30px_rgba(0,242,255,0.15)] z-50 px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex justify-between items-center"
+        className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-6xl rounded-2xl border border-white/[0.08] bg-[#09090b]/80 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.5)] z-50 px-3.5 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center"
       >
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <img src="/logo.png" alt="ZupShare Logo" className="h-7 sm:h-8 w-7 sm:w-8 object-contain rounded-xl shadow-lg shadow-cyan-500/30" />
-          <span className="font-bold text-base sm:text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-400 font-jakarta">
+          <img src="/logo.png" alt="ZupShare Logo" className="h-7 sm:h-8 w-7 sm:w-8 object-contain rounded-xl ring-1 ring-white/15" />
+          <span className="font-bold text-base sm:text-lg tracking-tight text-white font-jakarta">
             ZupShare
           </span>
         </div>
 
         <div className="hidden md:flex items-center gap-6 text-xs font-medium text-foreground/70">
-          <a href="#features" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Features</a>
-          <a href="#how-it-works" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">How It Works</a>
-          <a href="#security" className="hover:text-cyan-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Security</a>
+          <a href="#features" className="hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Features</a>
+          <a href="#how-it-works" className="hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">How It Works</a>
+          <a href="#security" className="hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">Security</a>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={onOpenAuth}
-            className="flex items-center gap-1 text-cyan-300 hover:text-white font-semibold text-xs px-2.5 sm:px-3.5 py-2 hover:bg-white/5 rounded-xl transition-all"
+            className="flex items-center gap-1.5 text-foreground/80 hover:text-white font-medium text-xs px-2.5 sm:px-3.5 py-2 hover:bg-white/[0.06] rounded-xl transition-all"
           >
-            <Lock size={12} className="text-cyan-400 shrink-0" />
+            <Lock size={12} className="text-sky-400 shrink-0" />
             <span>Sign In</span>
           </button>
           <button
             onClick={onGetStarted}
-            className="bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold text-xs px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl glow-effect transition-all shadow-lg shrink-0"
+            className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-3.5 sm:px-4 py-2 rounded-xl transition-all shadow-sm shrink-0"
           >
-            Launch Drive
+            Launch Hub
           </button>
         </div>
       </motion.nav>
@@ -963,16 +963,16 @@ function LandingPage({ onGetStarted, onOpenAuth }: { onGetStarted: () => void; o
             >
               <button
                 onClick={onGetStarted}
-                className="group relative flex items-center justify-center gap-3 px-6 sm:px-7 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-600 text-slate-950 font-bold text-sm sm:text-base shadow-2xl glow-effect hover:scale-[1.03] transition-all duration-200 whitespace-nowrap"
+                className="group relative flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm sm:text-base shadow-[0_8px_30px_rgba(255,255,255,0.16)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <span>Open Public Hub</span>
-                <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform duration-200" />
+                <ArrowRight size={17} className="group-hover:translate-x-1 transition-transform duration-200" />
               </button>
               <button
                 onClick={onOpenAuth}
-                className="flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-2xl border border-cyan-500/40 hover:bg-cyan-500/10 text-cyan-300 font-semibold text-sm sm:text-base transition-all duration-200 whitespace-nowrap"
+                className="flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white font-medium text-sm sm:text-base transition-all duration-200 whitespace-nowrap"
               >
-                <Lock size={18} className="text-cyan-400" />
+                <Lock size={16} className="text-sky-400" />
                 Private Safe Space
               </button>
             </motion.div>
@@ -1592,7 +1592,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                   spaceMode === 'private' ? 'bg-violet-600 text-white shadow' : 'text-foreground/60 hover:text-foreground'
                 }`}
               >
-                <Lock size={12} className="sm:w-3.5 sm:h-3.5" /> Safe Space 🔒
+                <Lock size={12} className="sm:w-3.5 sm:h-3.5" /> Safe Space
               </button>
             </div>
 
@@ -1625,7 +1625,7 @@ function FileManager({ onBack, authUser, onLogout, onOpenAuth }: { onBack: () =>
                 <Plus size={13} /> <span>Folder</span>
               </button>
 
-              <button onClick={() => setIsUploadModalOpen(true)} className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-primary/20 transition-all">
+              <button onClick={() => setIsUploadModalOpen(true)} className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm transition-all">
                 <Upload size={13} /> <span>Upload</span>
               </button>
             </div>
