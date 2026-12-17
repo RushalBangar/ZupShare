@@ -136,7 +136,7 @@ app.post('/api/files/upload', upload.single('file'), async (req, res) => {
         mimeType: req.file.mimetype || 'application/octet-stream',
         body: Readable.from(req.file.buffer),
       },
-      fields: 'id, name, size, mimeType',
+      fields: 'id',
     });
 
     const docData = {

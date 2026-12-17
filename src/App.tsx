@@ -1,14 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { auth } from './firebase';
 import { wakeUpServer } from './api';
 import { ThemeProvider } from './theme';
 import type { Toast, View } from './types';
 import { LandingPage } from './components/LandingPage';
-import { FileManager } from './components/FileManager';
-import { AuthModal } from './components/Modals';
+
+const FileManager = lazy(() =>
+  import('./components/FileManager').then((m) => ({ default: m.FileManager }))
+);
+const AuthModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.AuthModal }))
+);
 
 function AppContent() {
   const [view, setView] = useState<View>(() => {
@@ -45,7 +50,7 @@ function AppContent() {
     <>
       <AnimatePresence mode="wait">
         {view === 'landing' ? (
-          <motion.div key="landing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+          <motion.div key="landing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             <LandingPage
               onGetStarted={() => setView('app')}
               onOpenAuth={() => {
@@ -55,13 +60,22 @@ function AppContent() {
             />
           </motion.div>
         ) : (
-          <motion.div key="app" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            <FileManager
-              onBack={() => setView('landing')}
-              authUser={authUser}
-              onLogout={handleLogout}
-              onOpenAuth={() => setIsAuthModalOpen(true)}
-            />
+          <motion.div key="app" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <Loader2 className="animate-spin text-sky-500" size={18} />
+                  <span>Loading ZupShare workspace...</span>
+                </div>
+              }
+            >
+              <FileManager
+                onBack={() => setView('landing')}
+                authUser={authUser}
+                onLogout={handleLogout}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+              />
+            </Suspense>
           </motion.div>
         )}
       </AnimatePresence>
@@ -85,12 +99,16 @@ function AppContent() {
         </AnimatePresence>
       </div>
 
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        addToast={addToast}
-        onAuthSuccess={(user) => setAuthUser(user)}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            addToast={addToast}
+            onAuthSuccess={(user) => setAuthUser(user)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

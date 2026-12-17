@@ -259,19 +259,38 @@ export function FileManager({
     const wakeTimer = setTimeout(() => setIsServerWaking(true), 3500);
 
     try {
-      for (let i = 0; i < validFiles.length; i++) {
-        const file = validFiles[i];
-        setUploadFileName(validFiles.length > 1 ? `(${i + 1}/${validFiles.length}) ${file.name}` : file.name);
-        setUploadProgress(0);
-        await uploadFileToDrive(file, effectivePath, spaceMode, (pct) => setUploadProgress(pct));
-      }
-      setUploadProgress(100);
-      setTimeout(() => {
-        setUploadProgress(null);
-        setUploadFileName('');
-        fetchFiles(effectivePath);
-      }, 500);
-      addToast('success', validFiles.length > 1 ? `${validFiles.length} files uploaded` : `"${validFiles[0].name}" uploaded`);
+      const totalFiles = validFiles.length;
+      const progresses = new Array(totalFiles).fill(0);
+      setUploadFileName(totalFiles > 1 ? `Uploading ${totalFiles} files...` : validFiles[0].name);
+      setUploadProgress(0);
+
+      const updateOverallProgress = () => {
+        const sum = progresses.reduce((a, b) => a + b, 0);
+        setUploadProgress(sum / totalFiles);
+      };
+
+      const CONCURRENCY = 3;
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < totalFiles) {
+          const idx = cursor++;
+          await uploadFileToDrive(validFiles[idx], effectivePath, spaceMode, (pct) => {
+            progresses[idx] = pct;
+            updateOverallProgress();
+          });
+          progresses[idx] = 100;
+          updateOverallProgress();
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, totalFiles) }, () => worker())
+      );
+
+      setUploadProgress(null);
+      setUploadFileName('');
+      fetchFiles(effectivePath);
+      addToast('success', totalFiles > 1 ? `${totalFiles} files uploaded` : `"${validFiles[0].name}" uploaded`);
     } catch (err: any) {
       addToast('error', err.message || 'Upload failed');
       setUploadProgress(null);
