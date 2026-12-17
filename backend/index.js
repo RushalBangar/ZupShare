@@ -247,7 +247,66 @@ app.get('/api/files/:docId/download', async (req, res) => {
   }
 });
 
-// Delete a file or folder (owner or admin only)
+// Rename a file or folder (owner or admin only)
+app.patch('/api/files/:docId', requireAuth, async (req, res) => {
+  try {
+    const docRef = db.collection('files').doc(req.params.docId);
+    const docSnap = await docRef.get();
+    if (!docSnap.exists) {
+      return res.status(404).json({ error: 'File not found' });
+    }
+
+    const fileDoc = docSnap.data();
+    if (fileDoc.ownerUid !== req.user.uid && !isAdmin(req.user)) {
+      return res.status(403).json({ error: 'Forbidden: only the owner or admin can rename this item' });
+    }
+
+    const newName = String(req.body.name || '').trim().replace(/[/\\]/g, '');
+    if (!newName) {
+      return res.status(400).json({ error: 'New name is required' });
+    }
+
+    const oldFullPath = fileDoc.fullPath;
+    const newFullPath = fileDoc.folderPath ? `${fileDoc.folderPath}/${newName}` : newName;
+
+    if (!fileDoc.isFolder && fileDoc.driveFileId) {
+      try {
+        await drive.files.update({
+          fileId: fileDoc.driveFileId,
+          requestBody: { name: `${Date.now()}_${newName}` },
+        });
+      } catch (driveErr) {
+        if (driveErr?.code !== 404) throw driveErr;
+      }
+    }
+
+    await docRef.update({ name: newName, fullPath: newFullPath });
+
+    // Update nested children paths if renaming a folder
+    if (fileDoc.isFolder && oldFullPath && oldFullPath !== newFullPath) {
+      const snap = await db.collection('files').where('space', '==', fileDoc.space).get();
+      const batch = db.batch();
+      let updates = 0;
+      snap.forEach((child) => {
+        const c = child.data();
+        if (c.folderPath === oldFullPath || (c.folderPath && c.folderPath.startsWith(`${oldFullPath}/`))) {
+          const updatedFolderPath = newFullPath + c.folderPath.slice(oldFullPath.length);
+          const updatedFullPath = updatedFolderPath ? `${updatedFolderPath}/${c.name}` : c.name;
+          batch.update(child.ref, { folderPath: updatedFolderPath, fullPath: updatedFullPath });
+          updates++;
+        }
+      });
+      if (updates > 0) await batch.commit();
+    }
+
+    return res.json({ renamed: true, id: req.params.docId, name: newName, fullPath: newFullPath });
+  } catch (err) {
+    console.error('Rename error:', err);
+    return res.status(500).json({ error: err.message || 'Rename failed' });
+  }
+});
+
+// Delete a file or folder recursively (owner or admin only)
 app.delete('/api/files/:docId', requireAuth, async (req, res) => {
   try {
     const docRef = db.collection('files').doc(req.params.docId);
@@ -259,6 +318,27 @@ app.delete('/api/files/:docId', requireAuth, async (req, res) => {
     const fileDoc = docSnap.data();
     if (fileDoc.ownerUid !== req.user.uid && !isAdmin(req.user)) {
       return res.status(403).json({ error: 'Forbidden: only the owner or admin can delete this file' });
+    }
+
+    if (fileDoc.isFolder && fileDoc.fullPath) {
+      const snap = await db.collection('files').where('space', '==', fileDoc.space).get();
+      const batch = db.batch();
+      for (const child of snap.docs) {
+        const c = child.data();
+        if (c.folderPath === fileDoc.fullPath || (c.folderPath && c.folderPath.startsWith(`${fileDoc.fullPath}/`))) {
+          if (!c.isFolder && c.driveFileId) {
+            try {
+              await drive.files.delete({ fileId: c.driveFileId });
+            } catch (driveErr) {
+              if (driveErr?.code !== 404) throw driveErr;
+            }
+          }
+          batch.delete(child.ref);
+        }
+      }
+      batch.delete(docRef);
+      await batch.commit();
+      return res.json({ deleted: true, id: req.params.docId });
     }
 
     if (!fileDoc.isFolder && fileDoc.driveFileId) {

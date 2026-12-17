@@ -3,7 +3,7 @@ import {
   Folder, Upload, Plus, ChevronRight, Home, Loader2, Download,
   AlertCircle, X, CheckCircle2, FolderOpen, Globe, ArrowLeft,
   Lock, LogOut, Star, Search, Share2, BarChart2, Key, ShieldCheck,
-  Trash2, LayoutGrid, List, ArrowUpDown, Shield, Menu
+  Trash2, LayoutGrid, List, ArrowUpDown, Shield, Menu, Pencil
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User } from 'firebase/auth';
@@ -13,6 +13,7 @@ import {
   getFileUrl,
   uploadFileToDrive,
   createFolderInDb,
+  renameFileDoc,
   deleteFileDoc,
   fetchAdminFiles,
   fetchAdminStats,
@@ -299,6 +300,18 @@ export function FileManager({
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
     } catch (err: any) {
       addToast('error', err.message || 'Failed to download file');
+    }
+  };
+
+  const handleRename = async (item: FileItem) => {
+    const newName = window.prompt(`Rename "${item.name}" to:`, item.name);
+    if (!newName || !newName.trim() || newName.trim() === item.name) return;
+    try {
+      await renameFileDoc(item.id, newName.trim());
+      addToast('success', `Renamed to "${newName.trim()}"`);
+      fetchFiles(effectivePath);
+    } catch (err: any) {
+      addToast('error', err.message || 'Failed to rename');
     }
   };
 
@@ -779,9 +792,14 @@ export function FileManager({
                             </>
                           )}
                           {(isAdmin || (authUser && item.ownerUid === authUser.uid)) && (
-                            <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15">
-                              <Trash2 size={13} />
-                            </button>
+                            <>
+                              <button onClick={(e) => { e.stopPropagation(); handleRename(item); }} className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]" title="Rename">
+                                <Pencil size={13} />
+                              </button>
+                              <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15" title="Delete">
+                                <Trash2 size={13} />
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -821,9 +839,14 @@ export function FileManager({
                           </>
                         )}
                         {(isAdmin || (authUser && item.ownerUid === authUser.uid)) && (
-                          <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg bg-rose-500/20 text-rose-500" title="Delete">
-                            <Trash2 size={12} />
-                          </button>
+                          <>
+                            <button onClick={(e) => { e.stopPropagation(); handleRename(item); }} className="p-1.5 rounded-lg glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]" title="Rename">
+                              <Pencil size={12} />
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); handleDelete(item); }} className="p-1.5 rounded-lg bg-rose-500/20 text-rose-500" title="Delete">
+                              <Trash2 size={12} />
+                            </button>
+                          </>
                         )}
                       </div>
 

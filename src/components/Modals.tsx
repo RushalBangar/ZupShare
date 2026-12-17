@@ -23,6 +23,79 @@ import {
   formatSize,
 } from '../types';
 
+function parseCsvRows(raw: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '"') {
+      if (inQuotes && raw[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      row.push(cell.trim());
+      cell = '';
+    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+      if (ch === '\r' && raw[i + 1] === '\n') i++;
+      row.push(cell.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell !== '' || row.length > 0) {
+    row.push(cell.trim());
+    if (row.some((c) => c !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+const CODE_TOKEN_RE =
+  /(\/\/.*$|#.*$|--.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:import|export|from|default|const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|class|struct|enum|interface|type|public|private|protected|static|void|int|float|double|char|bool|boolean|string|try|catch|finally|throw|async|await|def|elif|pass|lambda|with|as|in|is|not|and|or|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|JOIN|ON|GROUP|BY|ORDER|LIMIT|true|false|null|None|True|False)\b|\b\d+(?:\.\d+)?\b)/gm;
+
+function renderHighlightedLine(line: string) {
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  CODE_TOKEN_RE.lastIndex = 0;
+
+  while ((match = CODE_TOKEN_RE.exec(line)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(line.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    let cls = 'text-violet-400 font-medium';
+    if (token.startsWith('//') || token.startsWith('--') || (token.startsWith('#') && !token.startsWith('#include'))) {
+      cls = 'text-slate-500 italic';
+    } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
+      cls = 'text-emerald-400';
+    } else if (/^\d/.test(token)) {
+      cls = 'text-amber-300';
+    } else if (token.startsWith('#include') || token.startsWith('#define')) {
+      cls = 'text-sky-400';
+    }
+    parts.push(
+      <span key={`${match.index}-${token}`} className={cls}>
+        {token}
+      </span>
+    );
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < line.length) {
+    parts.push(line.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : ' ';
+}
+
 export function ShareModal({
   item,
   onClose,
@@ -156,6 +229,7 @@ export function LightboxModal({
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [csvRawMode, setCsvRawMode] = useState(false);
   const [officeViewer, setOfficeViewer] = useState<'microsoft' | 'google'>('microsoft');
 
   const previewableItems = useMemo(
@@ -321,30 +395,77 @@ export function LightboxModal({
           )
         ) : isCodeDoc ? (
           <div className="w-[88vw] max-w-4xl h-[78vh] rounded-2xl bg-[#0d1117] border border-white/15 flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">
-              <span className="text-xs font-mono text-white/60">{currentItem.name}</span>
-              <button
-                onClick={() => {
-                  if (!textContent) return;
-                  navigator.clipboard.writeText(textContent);
-                  setCopiedCode(true);
-                  setTimeout(() => setCopiedCode(false), 2000);
-                }}
-                disabled={loadingText || !textContent}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-xs font-semibold"
-              >
-                {copiedCode ? <Check size={13} /> : <Copy size={13} />}
-                {copiedCode ? 'Copied!' : 'Copy Code'}
-              </button>
+            <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between gap-2">
+              <span className="text-xs font-mono text-white/60 truncate">{currentItem.name}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {currentItem.name.toLowerCase().endsWith('.csv') && (
+                  <button
+                    onClick={() => setCsvRawMode((r) => !r)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium"
+                  >
+                    {csvRawMode ? 'Table View' : 'Raw Text'}
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    if (!textContent) return;
+                    navigator.clipboard.writeText(textContent);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 2000);
+                  }}
+                  disabled={loadingText || !textContent}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-xs font-semibold"
+                >
+                  {copiedCode ? <Check size={13} /> : <Copy size={13} />}
+                  {copiedCode ? 'Copied!' : 'Copy Code'}
+                </button>
+              </div>
             </div>
             <div className="flex-1 overflow-auto p-4">
               {loadingText ? (
                 <div className="h-full flex items-center justify-center text-white/50 gap-2 text-xs">
-                  <Loader2 className="animate-spin" size={16} /> Loading code preview...
+                  <Loader2 className="animate-spin" size={16} /> Loading preview...
                 </div>
+              ) : currentItem.name.toLowerCase().endsWith('.csv') && !csvRawMode && textContent ? (
+                (() => {
+                  const rows = parseCsvRows(textContent);
+                  const header = rows[0] || [];
+                  const body = rows.slice(1);
+                  return (
+                    <div className="overflow-auto border border-white/10 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-white/[0.06] sticky top-0">
+                          <tr>
+                            {header.map((col, idx) => (
+                              <th key={idx} className="px-3 py-2 font-semibold text-sky-300 border-b border-white/10 whitespace-nowrap">
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {body.map((r, rIdx) => (
+                            <tr key={rIdx} className="hover:bg-white/[0.03] border-b border-white/[0.05]">
+                              {header.map((_, cIdx) => (
+                                <td key={cIdx} className="px-3 py-2 text-slate-200 whitespace-nowrap">
+                                  {r[cIdx] ?? ''}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()
               ) : (
-                <pre className="text-xs sm:text-sm font-mono text-slate-200 whitespace-pre-wrap break-words leading-relaxed select-text">
-                  <code>{textContent}</code>
+                <pre className="text-xs sm:text-sm font-mono text-slate-200 leading-relaxed select-text">
+                  {(textContent || '').split('\n').map((line, idx) => (
+                    <div key={idx} className="flex gap-4 hover:bg-white/[0.03] px-1 rounded">
+                      <span className="w-8 text-right text-slate-600 select-none shrink-0">{idx + 1}</span>
+                      <code className="whitespace-pre-wrap break-words flex-1">{renderHighlightedLine(line)}</code>
+                    </div>
+                  ))}
                 </pre>
               )}
             </div>

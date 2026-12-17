@@ -77,6 +77,22 @@ export async function createFolderInDb(name: string, folderPath: string, space: 
   return data;
 }
 
+export async function renameFileDoc(docId: string, name: string) {
+  const token = await getIdToken();
+  if (!token) throw new Error('Sign in required to rename items');
+  const res = await fetch(`${API_BASE}/api/files/${encodeURIComponent(docId)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to rename');
+  return data;
+}
+
 export async function deleteFileDoc(docId: string) {
   const token = await getIdToken();
   if (!token) throw new Error('Sign in required to delete files');
