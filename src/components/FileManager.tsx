@@ -509,7 +509,77 @@ export function FileManager({
             </div>
           </div>
 
-          <div className={`${isMobileNavOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 flex-wrap justify-between md:justify-end pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]`}>
+          {/* Mobile Collapsible Navigation Drawer */}
+          {isMobileNavOpen && (
+            <div className="flex md:hidden flex-col gap-3 pt-3 border-t border-[var(--border-subtle)]">
+              <div className="grid grid-cols-2 bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl p-1 text-xs">
+                <button
+                  onClick={() => { setSpaceMode('public'); setCurrentPath(''); setIsMobileNavOpen(false); }}
+                  className={`py-2 rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                    spaceMode === 'public' ? 'btn-primary shadow-sm' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <Globe size={13} /> Public Hub
+                </button>
+                <button
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    if (!authUser) { onOpenAuth(); return; }
+                    setSpaceMode('private');
+                    setCurrentPath('');
+                  }}
+                  className={`py-2 rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                    spaceMode === 'private' ? 'bg-violet-600 text-white shadow-sm' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <Lock size={13} /> Safe Space
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => { setIsFolderModalOpen(true); setIsMobileNavOpen(false); }}
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl glass-card text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  <Plus size={14} /> New Folder
+                </button>
+
+                {authUser ? (
+                  <button
+                    onClick={() => { setIsMobileNavOpen(false); onLogout(); }}
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl glass-card text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    <LogOut size={13} /> Logout
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => { setIsMobileNavOpen(false); onOpenAuth(); }}
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl glass-card text-xs font-semibold text-violet-500"
+                  >
+                    <Key size={13} /> Sign In
+                  </button>
+                )}
+
+                <ThemeToggleButton showLabel />
+
+                {isAdmin && (
+                  <button
+                    onClick={() => { setIsAdminMode((v) => !v); setIsMobileNavOpen(false); }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                      isAdminMode
+                        ? 'bg-amber-500/20 text-amber-500 border-amber-500/40'
+                        : 'glass-card text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <ShieldCheck size={14} /> {isAdminMode ? 'Admin ON' : 'Admin Mode'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Desktop Navigation Bar */}
+          <div className="hidden md:flex items-center gap-2 flex-wrap justify-end">
             {/* Space Switcher */}
             <div className="flex bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl p-1 text-xs">
               <button
@@ -546,22 +616,22 @@ export function FileManager({
                       : 'glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <ShieldCheck size={14} /> <span className="hidden sm:inline">{isAdminMode ? 'Admin ON' : 'Admin'}</span>
+                  <ShieldCheck size={14} /> <span>{isAdminMode ? 'Admin ON' : 'Admin'}</span>
                 </button>
               )}
 
               {authUser ? (
                 <button onClick={onLogout} className="flex items-center gap-1 px-2.5 py-2 rounded-xl glass-card text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                  <LogOut size={13} /> <span className="hidden sm:inline">Logout</span>
+                  <LogOut size={13} /> <span>Logout</span>
                 </button>
               ) : (
                 <button onClick={onOpenAuth} className="flex items-center gap-1 px-2.5 py-2 rounded-xl glass-card text-xs font-semibold text-violet-500">
-                  <Key size={13} /> <span className="hidden sm:inline">Sign In</span>
+                  <Key size={13} /> <span>Sign In</span>
                 </button>
               )}
 
               <button onClick={() => setIsFolderModalOpen(true)} className="flex items-center gap-1 px-3 py-2 rounded-xl glass-card text-xs font-medium text-[var(--text-primary)]">
-                <Plus size={14} /> <span className="hidden sm:inline">Folder</span>
+                <Plus size={14} /> <span>Folder</span>
               </button>
 
               <button onClick={() => setIsUploadModalOpen(true)} className="btn-primary flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm">
