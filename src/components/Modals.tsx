@@ -18,6 +18,7 @@ import {
   isPhoto,
   isVideo,
   isPdf,
+  isOfficeDoc,
   isTextOrCode,
   formatSize,
 } from '../types';
@@ -155,9 +156,10 @@ export function LightboxModal({
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [officeViewer, setOfficeViewer] = useState<'microsoft' | 'google'>('microsoft');
 
   const previewableItems = useMemo(
-    () => items.filter((i) => !i.isFolder && (isPhoto(i.name) || isVideo(i.name) || isPdf(i.name) || isTextOrCode(i.name))),
+    () => items.filter((i) => !i.isFolder && (isPhoto(i.name) || isVideo(i.name) || isPdf(i.name) || isOfficeDoc(i.name) || isTextOrCode(i.name))),
     [items]
   );
   const currentMediaIndex = useMemo(
@@ -216,7 +218,14 @@ export function LightboxModal({
   const isImg = isPhoto(currentItem.name);
   const isVid = isVideo(currentItem.name);
   const isPdfDoc = isPdf(currentItem.name);
+  const isOffice = isOfficeDoc(currentItem.name);
   const isCodeDoc = isTextOrCode(currentItem.name);
+
+  const publicFileUrl = getFileUrl(currentItem.id, false);
+  const officeEmbedUrl =
+    officeViewer === 'microsoft'
+      ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(publicFileUrl)}`
+      : `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(publicFileUrl)}`;
 
   return (
     <div className="fixed inset-0 z-[150] bg-slate-950/95 backdrop-blur-xl flex flex-col justify-between overflow-hidden text-white">
@@ -281,6 +290,35 @@ export function LightboxModal({
           <video src={previewUrl} controls autoPlay className="max-h-[82vh] max-w-[88vw] rounded-xl shadow-2xl" />
         ) : isPdfDoc ? (
           <iframe src={previewUrl} title={currentItem.name} className="w-[88vw] h-[82vh] rounded-xl border border-white/10 bg-white" />
+        ) : isOffice ? (
+          currentItem.space === 'private' ? (
+            <div className="text-center p-8 rounded-2xl bg-white/5 border border-white/10 max-w-md">
+              <FileText size={52} className="text-violet-400 mx-auto mb-3" />
+              <p className="font-semibold text-base">{currentItem.name}</p>
+              <p className="text-white/60 text-xs mt-2 leading-relaxed">
+                Office documents in Private Safe Space stay strictly private and are not sent to external viewers. Click Download to open securely on your device.
+              </p>
+              <button
+                onClick={() => onDownload(currentItem)}
+                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-950 text-xs font-semibold hover:bg-slate-200"
+              >
+                <Download size={14} /> Download File
+              </button>
+            </div>
+          ) : (
+            <div className="w-[88vw] h-[82vh] flex flex-col gap-2">
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs">
+                <span className="text-white/60">Document Preview ({officeViewer === 'microsoft' ? 'Office Viewer' : 'Google Docs Viewer'})</span>
+                <button
+                  onClick={() => setOfficeViewer((v) => (v === 'microsoft' ? 'google' : 'microsoft'))}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium"
+                >
+                  Switch to {officeViewer === 'microsoft' ? 'Google Viewer' : 'Office Viewer'}
+                </button>
+              </div>
+              <iframe src={officeEmbedUrl} title={currentItem.name} className="w-full flex-1 rounded-xl border border-white/10 bg-white" />
+            </div>
+          )
         ) : isCodeDoc ? (
           <div className="w-[88vw] max-w-4xl h-[78vh] rounded-2xl bg-[#0d1117] border border-white/15 flex flex-col overflow-hidden shadow-2xl">
             <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">

@@ -26,6 +26,7 @@ import {
   isPhoto,
   isVideo,
   isPdf,
+  isOfficeDoc,
   isTextOrCode,
   isDocument,
   isArchive,
@@ -720,7 +721,7 @@ export function FileManager({
                   const fileType = item.isFolder ? null : getFileIcon(item.name);
                   const starred = isStarred(item.fullPath);
                   const isSelected = selectedIds.includes(item.id);
-                  const canPreview = !item.isFolder && (isPhoto(item.name) || isVideo(item.name) || isPdf(item.name) || isTextOrCode(item.name));
+                  const canPreview = !item.isFolder && (isPhoto(item.name) || isVideo(item.name) || isPdf(item.name) || isOfficeDoc(item.name) || isTextOrCode(item.name));
 
                   const onOpenItem = () => {
                     if (item.isFolder) {

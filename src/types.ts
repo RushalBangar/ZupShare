@@ -65,6 +65,11 @@ export function isPdf(name: string) {
   return (name.split('.').pop()?.toLowerCase() || '') === 'pdf';
 }
 
+export function isOfficeDoc(name: string) {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  return ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf'].includes(ext);
+}
+
 export function isTextOrCode(name: string) {
   const ext = name.split('.').pop()?.toLowerCase() || '';
   return isCode(name) || ['txt', 'md', 'csv', 'xml', 'yaml', 'yml', 'log'].includes(ext);
