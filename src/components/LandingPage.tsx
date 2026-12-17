@@ -128,6 +128,7 @@ export function LandingPage({
     <div className="min-h-screen flex flex-col">
       <Navbar onGetStarted={onGetStarted} onOpenAuth={onOpenAuth} />
 
+      <main className="flex-1">
       {/* ── Hero Section ── */}
       <section className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-28 sm:pt-32 pb-14 sm:pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -328,6 +329,7 @@ export function LandingPage({
           </button>
         </div>
       </section>
+      </main>
 
       <Footer />
     </div>
