@@ -12,10 +12,30 @@ import {
   Copy,
   Upload,
   ShieldCheck,
+  ChevronDown,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+
+const FAQS = [
+  {
+    q: 'How do I transfer files on a college lab PC without logging into WhatsApp or Gmail?',
+    a: 'Open ZupShare Public Hub without signing in, upload your practicals from your phone, and either open the hub or scan the file QR code on the lab computer.',
+  },
+  {
+    q: 'Are my private practicals safe on ZupShare?',
+    a: 'Yes. Private Safe Space is protected by Firebase Authentication, Firestore Security Rules, and token-verified backend streaming—no other student can list or download your private files.',
+  },
+  {
+    q: 'Which file formats can I preview directly in the browser?',
+    a: 'You can preview source code (.c, .cpp, .py, .java, .sql, .js, .html, .txt) with one-click Copy Code, plus PDFs, images, videos, Word (.docx), Excel (.xlsx), and PowerPoint (.pptx) files.',
+  },
+  {
+    q: 'Is ZupShare free for students?',
+    a: 'Yes. ZupShare is free for students to upload and share practicals and notes up to 5 MB per file.',
+  },
+];
 
 function WorkspacePreviewCard({ onGetStarted }: { onGetStarted: () => void }) {
   const [tab, setTab] = useState<'public' | 'private'>('public');
@@ -124,6 +144,7 @@ export function LandingPage({
   onGetStarted: () => void;
   onOpenAuth: () => void;
 }) {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar onGetStarted={onGetStarted} onOpenAuth={onOpenAuth} />
@@ -310,7 +331,7 @@ export function LandingPage({
       </section>
 
       {/* ── Security Section ── */}
-      <section id="security" className="py-16 px-6 pb-24">
+      <section id="security" className="py-16 px-6">
         <div className="max-w-4xl mx-auto glass-panel p-8 sm:p-12 rounded-3xl text-center">
           <div className="w-12 h-12 rounded-2xl bg-violet-500/15 text-violet-500 flex items-center justify-center mx-auto mb-4">
             <ShieldCheck size={24} />
@@ -327,6 +348,45 @@ export function LandingPage({
           >
             Enter Safe Space
           </button>
+        </div>
+      </section>
+
+      {/* ── FAQ Section (Rich SEO Content) ── */}
+      <section id="faq" className="py-14 px-6 pb-24">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-extrabold font-jakarta text-[var(--text-primary)]">
+              Frequently Asked Questions
+            </h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+              Everything students ask about sharing practicals safely on campus PCs.
+            </p>
+          </div>
+          <div className="space-y-3">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="glass-panel rounded-2xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
+                  >
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">{item.q}</span>
+                    <ChevronDown
+                      size={16}
+                      className={`text-[var(--text-secondary)] shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-4 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-subtle)] pt-3">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
       </main>
